@@ -6,8 +6,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.net.Uri
 import android.telecom.TelecomManager
-import android.telephony.SmsManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -77,16 +77,13 @@ class MainActivity : ComponentActivity() {
         val clean = phone.trim()
         if (clean.isEmpty()) return
         try {
-            val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                getSystemService(SmsManager::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                SmsManager.getDefault()
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.parse("smsto:$clean")
+                putExtra("sms_body", message)
             }
-            smsManager.sendTextMessage(clean, null, message, null, null)
-            Toast.makeText(this, "SMS reply sent", Toast.LENGTH_SHORT).show()
+            startActivity(intent)
         } catch (_: Throwable) {
-            Toast.makeText(this, "SMS permission needed to send quick reply", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "No SMS app available for quick reply", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -103,10 +100,8 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.CALL_PHONE,
                 Manifest.permission.READ_PHONE_STATE,
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.WRITE_CONTACTS,
                 Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.ANSWER_PHONE_CALLS,
-                Manifest.permission.SEND_SMS
+                Manifest.permission.ANSWER_PHONE_CALLS
             )
         )
     }
