@@ -63,8 +63,12 @@ class RotaryCallScreeningService : CallScreeningService() {
             return
         }
 
-        // Unknown caller check (contact displayName empty when not saved)
-        val isSavedContact = !callDetails.contactDisplayName.isNullOrBlank()
+        // Unknown caller check (contact displayName added in API 30)
+        val isSavedContact = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            !callDetails.contactDisplayName.isNullOrBlank()
+        } else {
+            true
+        }
         if (blockUnknown && !isSavedContact) {
             disallow(callDetails)
             return

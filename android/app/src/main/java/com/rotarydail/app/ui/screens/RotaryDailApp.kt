@@ -1161,18 +1161,18 @@ private fun OverflowControlsSheet(
                         val r = repoInput.trim()
                         if (o.isEmpty() || r.isEmpty()) {
                             updateStatus = "Enter your GitHub owner and repo name first."
-                            return@Button
-                        }
-                        onUpdateRules(rules.copy(githubOwner = o, githubRepo = r))
-                        updateStatus = "Checking GitHub Latest Release…"
-                        scope.launch {
-                            val mgr = GitHubUpdateManager(context, o, r)
-                            val rel = runCatching { mgr.fetchLatestRelease() }.getOrNull()
-                            latestRelease = rel
-                            updateStatus = when {
-                                rel == null -> "No .apk asset found on Latest Release."
-                                rel.versionName == BuildConfig.VERSION_NAME -> "Up to date on v${BuildConfig.VERSION_NAME}."
-                                else -> "Update found: v${rel.versionName} (.apk ready)"
+                        } else {
+                            onUpdateRules(rules.copy(githubOwner = o, githubRepo = r))
+                            updateStatus = "Checking GitHub Latest Release…"
+                            scope.launch {
+                                val mgr = GitHubUpdateManager(context, o, r)
+                                val rel = runCatching { mgr.fetchLatestRelease() }.getOrNull()
+                                latestRelease = rel
+                                updateStatus = when {
+                                    rel == null -> "No .apk asset found on Latest Release."
+                                    rel.versionName == BuildConfig.VERSION_NAME -> "Up to date on v${BuildConfig.VERSION_NAME}."
+                                    else -> "Update found: v${rel.versionName} (.apk ready)"
+                                }
                             }
                         }
                     },
@@ -1185,22 +1185,24 @@ private fun OverflowControlsSheet(
                 if (latestRelease != null && !downloading) {
                     Button(
                         onClick = {
-                            val rel = latestRelease ?: return@Button
-                            downloading = true
-                            downloadProgress = 0f
-                            scope.launch {
-                                val mgr = GitHubUpdateManager(context, ownerInput.trim(), repoInput.trim())
-                                val progJob = launch {
-                                    mgr.progress.collect { downloadProgress = it }
-                                }
-                                val apk = runCatching { mgr.downloadAndVerifyApk(rel) }.getOrNull()
-                                progJob.cancel()
-                                downloading = false
-                                if (apk != null) {
-                                    updateStatus = "Opening Android installer…"
-                                    mgr.launchSystemInstaller(apk)
-                                } else {
-                                    updateStatus = "Download failed. Try again."
+                            val rel = latestRelease
+                            if (rel != null) {
+                                downloading = true
+                                downloadProgress = 0f
+                                scope.launch {
+                                    val mgr = GitHubUpdateManager(context, ownerInput.trim(), repoInput.trim())
+                                    val progJob = launch {
+                                        mgr.progress.collect { downloadProgress = it }
+                                    }
+                                    val apk = runCatching { mgr.downloadAndVerifyApk(rel) }.getOrNull()
+                                    progJob.cancel()
+                                    downloading = false
+                                    if (apk != null) {
+                                        updateStatus = "Opening Android installer…"
+                                        mgr.launchSystemInstaller(apk)
+                                    } else {
+                                        updateStatus = "Download failed. Try again."
+                                    }
                                 }
                             }
                         },

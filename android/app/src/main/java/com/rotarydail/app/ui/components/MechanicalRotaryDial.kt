@@ -64,8 +64,9 @@ fun MechanicalRotaryDial(
     Canvas(
         modifier = modifier.pointerInput(dialSpeed) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val holeRingRadius = size.minDimension * 0.34f
-            val holeRadius = size.minDimension * 0.088f
+            val minDim = minOf(size.width, size.height).toFloat()
+            val holeRingRadius = minDim * 0.34f
+            val holeRadius = minDim * 0.088f
 
             detectDragGestures(
                 onDragStart = { start ->
@@ -90,58 +91,62 @@ fun MechanicalRotaryDial(
                     }
                 },
                 onDrag = { change, _ ->
-                    val hole = activeHole ?: return@detectDragGestures
-                    change.consume()
-                    val currentAngle = Math.toDegrees(
-                        atan2(
-                            (change.position.y - center.y).toDouble(),
-                            (change.position.x - center.x).toDouble()
-                        )
-                    ).toFloat()
-                    var delta = currentAngle - lastAngle
-                    if (delta > 180f) delta -= 360f
-                    if (delta < -180f) delta += 360f
-                    lastAngle = currentAngle
+                    val hole = activeHole
+                    if (hole != null) {
+                        change.consume()
+                        val currentAngle = Math.toDegrees(
+                            atan2(
+                                (change.position.y - center.y).toDouble(),
+                                (change.position.x - center.x).toDouble()
+                            )
+                        ).toFloat()
+                        var delta = currentAngle - lastAngle
+                        if (delta > 180f) delta -= 360f
+                        if (delta < -180f) delta += 360f
+                        lastAngle = currentAngle
 
-                    val next = (rotation.value + delta).coerceIn(0f, hole.maxPullDeg)
-                    scope.launch { rotation.snapTo(next) }
-                    val step = (next / 24f).toInt()
-                    if (step > lastClickStep) {
-                        lastClickStep = step
-                        soundEngine?.playWindClick()
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    if (next >= hole.maxPullDeg - 1.5f && rotation.value < hole.maxPullDeg - 1.5f) {
-                        soundEngine?.playStopHit()
+                        val next = (rotation.value + delta).coerceIn(0f, hole.maxPullDeg)
+                        scope.launch { rotation.snapTo(next) }
+                        val step = (next / 24f).toInt()
+                        if (step > lastClickStep) {
+                            lastClickStep = step
+                            soundEngine?.playWindClick()
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        if (next >= hole.maxPullDeg - 1.5f && rotation.value < hole.maxPullDeg - 1.5f) {
+                            soundEngine?.playStopHit()
+                        }
                     }
                 },
                 onDragEnd = {
-                    val hole = activeHole ?: return@detectDragGestures
-                    val pulled = rotation.value
-                    val commit = pulled >= hole.maxPullDeg * 0.72f
-                    val returnMs = ((pulled / (285f * dialSpeed.coerceIn(0.6f, 1.5f))) * 1000f)
-                        .toInt().coerceAtLeast(190)
+                    val hole = activeHole
+                    if (hole != null) {
+                        val pulled = rotation.value
+                        val commit = pulled >= hole.maxPullDeg * 0.72f
+                        val returnMs = ((pulled / (285f * dialSpeed.coerceIn(0.6f, 1.5f))) * 1000f)
+                            .toInt().coerceAtLeast(190)
 
-                    scope.launch {
-                        val pulseDelay = (returnMs / hole.pulses.coerceAtLeast(1)).toLong()
-                        if (commit) {
-                            launch {
-                                repeat(hole.pulses) {
-                                    kotlinx.coroutines.delay(pulseDelay)
-                                    soundEngine?.playReturnPulse()
+                        scope.launch {
+                            val pulseDelay = (returnMs / hole.pulses.coerceAtLeast(1)).toLong()
+                            if (commit) {
+                                launch {
+                                    repeat(hole.pulses) {
+                                        kotlinx.coroutines.delay(pulseDelay)
+                                        soundEngine?.playReturnPulse()
+                                    }
                                 }
                             }
+                            rotation.animateTo(
+                                0f,
+                                animationSpec = tween(returnMs, easing = FastOutSlowInEasing)
+                            )
+                            soundEngine?.playHomeClunk()
+                            if (commit) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDigitDialed(hole.digit)
+                            }
+                            activeHole = null
                         }
-                        rotation.animateTo(
-                            0f,
-                            animationSpec = tween(returnMs, easing = FastOutSlowInEasing)
-                        )
-                        soundEngine?.playHomeClunk()
-                        if (commit) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onDigitDialed(hole.digit)
-                        }
-                        activeHole = null
                     }
                 }
             )
