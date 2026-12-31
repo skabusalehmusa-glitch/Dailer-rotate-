@@ -1,193 +1,258 @@
-import { AppSettings, CallRecord, Contact, RingtoneId, SimLine, WallpaperId } from '../types';
+import {
+  AppSettings,
+  BackdropId,
+  CallRecord,
+  Contact,
+  IndianCarrier,
+  RingtoneId,
+  ScreeningDecision,
+  SmsTemplate,
+} from '../types';
 
 export const APP_ID = 'com.rotarydail.app';
 export const APP_NAME = 'Rotary dail';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
 
-export const RINGTONES: { id: RingtoneId; name: string; description: string }[] = [
-  { id: 'double-brass-bell', name: 'Double Brass Bell', description: 'Classic 1930s twin-gong mechanical striker' },
-  { id: 'parlor-chime', name: 'Parlor Chime', description: 'Warm alternating bronze bell tones' },
-  { id: 'london-exchange', name: 'London Exchange', description: 'Paired cadence pulse ring (British style)' },
-  { id: 'continental-tremolo', name: 'Continental Tremolo', description: 'Measured single-bell longEuropean ring' },
-  { id: 'whisper-gong', name: 'Whisper Gong', description: 'Subdued single-strike brass desk bell' },
+export const INDIAN_CARRIERS: IndianCarrier[] = ['Jio', 'Airtel', 'Vi', 'BSNL'];
+
+export const EMERGENCY_NUMBERS: { number: string; label: string }[] = [
+  { number: '112', label: 'National Emergency' },
+  { number: '100', label: 'Police' },
+  { number: '108', label: 'Ambulance' },
+  { number: '101', label: 'Fire' },
 ];
 
-export const WALLPAPERS: { id: WallpaperId; name: string; preview: string; note: string }[] = [
+export const RINGTONES: { id: RingtoneId; name: string }[] = [
+  { id: 'double-brass-bell', name: 'Double Brass Bell' },
+  { id: 'parlor-chime', name: 'Parlor Chime' },
+  { id: 'london-exchange', name: 'Exchange Twin Pulse' },
+  { id: 'continental-tremolo', name: 'Classic Tremolo' },
+  { id: 'whisper-gong', name: 'Subtle Brass Gong' },
+];
+
+export const BACKDROPS: { id: BackdropId; name: string; image: string }[] = [
   {
-    id: 'walnut-study',
-    name: 'Polished Walnut',
-    preview: '/src/assets/images/walnut_desk_backdrop_1798723489786.jpg',
-    note: 'American dark walnut desk grain',
+    id: 'obsidian-glass',
+    name: 'Obsidian Glass',
+    image: '',
   },
   {
-    id: 'bankers-leather',
-    name: 'Banker’s Leather',
-    preview: '/src/assets/images/mahogany_leather_backdrop_1798723491768.jpg',
-    note: 'Forest calfskin framed in mahogany',
+    id: 'bakelite-noir',
+    name: 'Black Bakelite',
+    image: '/src/assets/images/bakelite_chassis_texture_1798723490233.jpg',
   },
   {
-    id: 'obsidian-bakelite',
-    name: 'Obsidian Bakelite',
-    preview: '/src/assets/images/bakelite_chassis_texture_1798723490233.jpg',
-    note: 'Glossy phenolic resin finish',
+    id: 'teak-wood',
+    name: 'Teak Wood',
+    image: '/src/assets/images/teak_wood_grain_1798740375050.jpg',
   },
   {
-    id: 'aged-parchment',
-    name: 'Aged Parchment',
-    preview: '',
-    note: 'Warm linen stationery surface',
+    id: 'dark-tan-leather',
+    name: 'Tan Leather',
+    image: '/src/assets/images/dark_tan_leather_1798740374759.jpg',
   },
 ];
 
-export const SIM_LINES: SimLine[] = [
-  { id: 'sim1', slotLabel: 'SIM 1', carrierName: 'Primary Cellular', number: '+1 415 555 0101' },
-  { id: 'sim2', slotLabel: 'SIM 2', carrierName: 'Business Line', number: '+1 415 555 0198' },
+export const SMS_TEMPLATES: SmsTemplate[] = [
+  { id: 'en-1', lang: 'EN', text: "Can't talk right now. I'll call you back shortly." },
+  { id: 'en-2', lang: 'EN', text: 'In a meeting. Please send a message.' },
+  { id: 'en-3', lang: 'EN', text: 'Driving right now. Will call once I stop.' },
+  { id: 'hi-1', lang: 'HI', text: 'अभी बात नहीं कर सकता। थोड़ी देर में कॉल करता हूँ।' },
+  { id: 'hi-2', lang: 'HI', text: 'मीटिंग में हूँ। कृपया मैसेज भेज दें।' },
+  { id: 'hi-3', lang: 'HI', text: 'अभी ड्राइव कर रहा हूँ। पहुँचकर कॉल करूँगा।' },
 ];
 
 export const INITIAL_CONTACTS: Contact[] = [
   {
     id: 'c-1',
-    name: 'Arthur Pendelton',
-    phone: '+1 415 555 0142',
-    role: 'Horologist & Brass Restorer',
-    city: 'San Francisco',
-    notes: 'Dial spring calibration and bronze housing repairs.',
+    name: 'Rajesh Sharma',
+    phone: '+91 98201 44120',
+    city: 'Mumbai',
+    notes: 'Home landline backup after 9 PM.',
     ringtone: 'double-brass-bell',
-    favorite: true,
+    allowlisted: true,
   },
   {
     id: 'c-2',
-    name: 'Eleanor Vance',
-    phone: '+1 212 555 0187',
-    role: 'Managing Editor',
-    city: 'New York',
-    notes: 'Prefers calls after 10:00 AM Eastern.',
-    ringtone: 'london-exchange',
-    favorite: true,
+    name: 'Ananya Nair',
+    phone: '+91 98450 77812',
+    city: 'Bengaluru',
+    notes: 'Always allow during DND hours.',
+    ringtone: 'parlor-chime',
+    allowlisted: true,
   },
   {
     id: 'c-3',
-    name: 'Henrik Lindholm',
-    phone: '+44 20 7946 0219',
-    role: 'Industrial Designer',
-    city: 'London',
-    notes: 'Bakelite mold specification archive.',
-    ringtone: 'continental-tremolo',
-    favorite: true,
+    name: 'Vikram Deshmukh',
+    phone: '+91 99100 62341',
+    city: 'New Delhi',
+    notes: 'Office desk line.',
+    ringtone: 'london-exchange',
+    allowlisted: false,
   },
   {
     id: 'c-4',
-    name: 'Margaret O’Sullivan',
-    phone: '+1 312 555 0164',
-    role: 'Archivist',
-    city: 'Chicago',
-    notes: 'Hold 1938 Western Electric service diagrams.',
-    ringtone: 'parlor-chime',
+    name: 'Priya Chatterjee',
+    phone: '+91 98301 51904',
+    city: 'Kolkata',
+    notes: 'Prefer calls before 8 PM IST.',
+    ringtone: 'double-brass-bell',
+    allowlisted: false,
   },
   {
     id: 'c-5',
-    name: 'Dr. Julian Mercer',
-    phone: '+1 617 555 0128',
-    role: 'Private Practice',
-    city: 'Boston',
-    notes: 'After-hours exchange desk.',
-    ringtone: 'whisper-gong',
+    name: 'Arjun Reddy',
+    phone: '+91 98490 33178',
+    city: 'Hyderabad',
+    notes: 'Work contact — Jio line preferred.',
+    ringtone: 'continental-tremolo',
+    allowlisted: false,
   },
   {
     id: 'c-6',
-    name: 'Clara Ashford',
-    phone: '+1 206 555 0193',
-    role: 'Estate Attorney',
-    city: 'Seattle',
-    notes: 'Confirm delivery prior to Thursday.',
-    ringtone: 'double-brass-bell',
+    name: 'Meera Iyer',
+    phone: '+91 94440 28911',
+    city: 'Chennai',
+    notes: 'Family contact.',
+    ringtone: 'whisper-gong',
+    allowlisted: true,
   },
 ];
 
 const now = Date.now();
 const min = 60_000;
-const hour = 60 * min;
+const hr = 60 * min;
 
 export const INITIAL_RECENTS: CallRecord[] = [
   {
     id: 'r-1',
-    name: 'Arthur Pendelton',
-    phone: '+1 415 555 0142',
+    name: 'Rajesh Sharma',
+    phone: '+91 98201 44120',
     direction: 'incoming',
-    timestamp: now - 18 * min,
-    durationSec: 264,
+    timestamp: now - 16 * min,
+    durationSec: 214,
     simSlot: 'sim1',
+    carrier: 'Jio',
   },
   {
     id: 'r-2',
-    name: 'Eleanor Vance',
-    phone: '+1 212 555 0187',
-    direction: 'outgoing',
-    timestamp: now - 2 * hour,
-    durationSec: 512,
+    name: 'Vikram Deshmukh',
+    phone: '+91 99100 62341',
+    direction: 'missed',
+    unreadMissed: true,
+    timestamp: now - 52 * min,
+    durationSec: 0,
     simSlot: 'sim2',
+    carrier: 'Airtel',
   },
   {
     id: 'r-3',
-    phone: '+1 800 555 0175',
+    phone: '+91 14088 12345',
     direction: 'missed',
-    timestamp: now - 4 * hour,
+    unreadMissed: false,
+    timestamp: now - 3 * hr,
     durationSec: 0,
     simSlot: 'sim1',
+    carrier: 'Jio',
+    spamFlag: true,
+    blockedReason: 'Blocked · TRAI 140 Telemarketer',
   },
   {
     id: 'r-4',
-    name: 'Henrik Lindholm',
-    phone: '+44 20 7946 0219',
-    direction: 'missed',
-    timestamp: now - 9 * hour,
-    durationSec: 0,
-    simSlot: 'sim2',
+    name: 'Ananya Nair',
+    phone: '+91 98450 77812',
+    direction: 'outgoing',
+    timestamp: now - 5 * hr,
+    durationSec: 448,
+    simSlot: 'sim1',
+    carrier: 'Jio',
   },
   {
     id: 'r-5',
-    name: 'Clara Ashford',
-    phone: '+1 206 555 0193',
-    direction: 'outgoing',
-    timestamp: now - 27 * hour,
-    durationSec: 185,
-    simSlot: 'sim1',
-  },
-  {
-    id: 'r-6',
-    name: 'Margaret O’Sullivan',
-    phone: '+1 312 555 0164',
-    direction: 'incoming',
-    timestamp: now - 49 * hour,
-    durationSec: 408,
-    simSlot: 'sim1',
+    phone: '+91 97112 88450',
+    direction: 'missed',
+    unreadMissed: true,
+    timestamp: now - 9 * hr,
+    durationSec: 0,
+    simSlot: 'sim2',
+    carrier: 'Airtel',
   },
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  rotaryVolume: 0.78,
-  ringingVolume: 0.72,
+  rotaryVolume: 0.85,
+  receiverVolume: 0.78,
+  ringingVolume: 0.75,
+  muteEffects: false,
   defaultRingtone: 'double-brass-bell',
-  wallpaper: 'walnut-study',
+  backdrop: 'obsidian-glass',
   dialSpeed: 1.0,
   vibrateOnDial: true,
   hapticFeedback: true,
-  theme: 'dark',
   batterySaver: false,
-  askSimEveryCall: true,
-  defaultSim: 'sim1',
+  rules: {
+    blockUnknown: false,
+    blockPrivate: true,
+    blockSpamPrefixes: true,
+    dndEnabled: false,
+    dndStart: '22:00',
+    dndEnd: '07:00',
+    sim1Carrier: 'Jio',
+    sim2Carrier: 'Airtel',
+    askSimEveryCall: true,
+    defaultSim: 'sim1',
+  },
 };
 
-export function formatPhoneDisplay(raw: string): string {
-  const cleaned = raw.trim();
-  if (!cleaned) return '';
-  if (cleaned.startsWith('+') || /[^0-9]/.test(cleaned)) return cleaned;
-  if (cleaned.length <= 3) return cleaned;
-  if (cleaned.length <= 6) return `${cleaned.slice(0, 3)} ${cleaned.slice(3)}`;
-  if (cleaned.length <= 10) {
-    return `${cleaned.slice(0, 3)} ${cleaned.slice(3, 6)} ${cleaned.slice(6)}`;
+export function digitsOnly(phone: string): string {
+  return phone.replace(/[^0-9]/g, '');
+}
+
+/** Normalize Indian numbers for consistent matching */
+export function normalizeIndianKey(phone: string): string {
+  const d = digitsOnly(phone);
+  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+  return d;
+}
+
+export function isEmergencyNumber(raw: string): boolean {
+  const d = digitsOnly(raw);
+  return EMERGENCY_NUMBERS.some((e) => e.number === d);
+}
+
+export function getEmergencyLabel(raw: string): string | undefined {
+  const d = digitsOnly(raw);
+  return EMERGENCY_NUMBERS.find((e) => e.number === d)?.label;
+}
+
+/** TRAI India telemarketing & promotional series detection (+91 140 / +91 160) */
+export function isTraiSpamPrefix(raw: string): boolean {
+  const key = normalizeIndianKey(raw);
+  return key.startsWith('140') || key.startsWith('160');
+}
+
+/** Format Indian mobile numbers cleanly as +91 XXXXX XXXXX */
+export function formatIndianPhone(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase() === 'private') return 'Private Number';
+
+  const d = digitsOnly(trimmed);
+  if (!d) return trimmed;
+  if (isEmergencyNumber(d)) return d;
+
+  // Already prefixed with 91
+  if (d.startsWith('91') && d.length > 2 && d.length <= 12) {
+    const rest = d.slice(2);
+    if (rest.length <= 5) return `+91 ${rest}`;
+    return `+91 ${rest.slice(0, 5)} ${rest.slice(5)}`;
   }
-  return cleaned;
+
+  // Standard 10-digit Indian mobile input
+  if (d.length <= 5) return `+91 ${d}`;
+  if (d.length <= 10) return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
+  return `+${d}`;
 }
 
 export function formatDuration(seconds: number): string {
@@ -195,9 +260,7 @@ export function formatDuration(seconds: number): string {
   const hrs = Math.floor(seconds / 3600);
   const mins = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
+  if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
@@ -211,7 +274,73 @@ export function formatTimestamp(ts: number): string {
     d.getDate() === today.getDate() &&
     d.getMonth() === today.getMonth() &&
     d.getFullYear() === today.getFullYear();
-  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const timeStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   if (isToday) return `Today, ${timeStr}`;
-  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${timeStr}`;
+  return `${d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}, ${timeStr}`;
+}
+
+/** Check if current time falls within DND quiet hours window */
+export function isWithinDndWindow(startHHMM: string, endHHMM: string): boolean {
+  const nowDate = new Date();
+  const cur = nowDate.getHours() * 60 + nowDate.getMinutes();
+  const [sh, sm] = startHHMM.split(':').map(Number);
+  const [eh, em] = endHHMM.split(':').map(Number);
+  const start = (sh || 0) * 60 + (sm || 0);
+  const end = (eh || 0) * 60 + (em || 0);
+  if (start <= end) return cur >= start && cur < end;
+  // Overnight window (e.g. 22:00 -> 07:00)
+  return cur >= start || cur < end;
+}
+
+/** Priority call-screening engine matching native RotaryCallScreeningService.kt */
+export function evaluateIncomingCall(
+  phone: string,
+  contacts: Contact[],
+  blockedNumbers: string[],
+  rules: AppSettings['rules']
+): ScreeningDecision {
+  if (isEmergencyNumber(phone)) {
+    return { allowed: true, isEmergency: true };
+  }
+
+  const isPrivate = phone.toLowerCase() === 'private' || !digitsOnly(phone);
+  const key = normalizeIndianKey(phone);
+  const contact = isPrivate
+    ? undefined
+    : contacts.find((c) => normalizeIndianKey(c.phone) === key);
+
+  // 1. Allowlist (Wish List) ALWAYS rings through — bypasses Block Unknown, Spam & DND
+  if (contact?.allowlisted) {
+    return { allowed: true, isAllowlisted: true };
+  }
+
+  // 2. Explicit blocklist
+  if (!isPrivate && blockedNumbers.some((b) => normalizeIndianKey(b) === key)) {
+    return { allowed: false, reason: 'Blocked · Number in blocklist' };
+  }
+
+  // 3. Private / withheld caller ID
+  if (isPrivate && rules.blockPrivate) {
+    return { allowed: false, reason: 'Blocked · Private caller' };
+  }
+
+  // 4. TRAI spam prefix (+91 140 / +91 160)
+  if (!isPrivate && rules.blockSpamPrefixes && isTraiSpamPrefix(phone)) {
+    return { allowed: false, isSpam: true, reason: 'Blocked · TRAI 140/160 Spam' };
+  }
+
+  // 5. Block unknown (not saved in contacts)
+  if (!contact && rules.blockUnknown) {
+    return { allowed: false, reason: 'Blocked · Unknown caller' };
+  }
+
+  // 6. DND Schedule (Allowlist already passed above)
+  if (rules.dndEnabled && isWithinDndWindow(rules.dndStart, rules.dndEnd)) {
+    return { allowed: false, reason: `Silenced · DND (${rules.dndStart}–${rules.dndEnd})` };
+  }
+
+  return {
+    allowed: true,
+    isSpam: !isPrivate && isTraiSpamPrefix(phone),
+  };
 }

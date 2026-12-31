@@ -12,21 +12,36 @@ android {
         applicationId = "com.rotarydail.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val keystoreFile = file("release-keystore.jks")
+    val ksPassword = System.getenv("KEYSTORE_PASSWORD")
+    val kAlias = System.getenv("KEY_ALIAS")
+    val kPassword = System.getenv("KEY_PASSWORD")
+
+    signingConfigs {
+        if (keystoreFile.exists() && !ksPassword.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPassword.isNullOrBlank()) {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = ksPassword
+                keyAlias = kAlias
+                keyPassword = kPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = true
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Configure your stable keystore via gradle.properties or CI secrets
-            // so future GitHub APK updates always preserve the same signing certificate.
         }
     }
 

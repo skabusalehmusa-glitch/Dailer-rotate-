@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Real SIM calling, contacts, call history, audio routing, haptics & update installs -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -12,6 +11,7 @@
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -32,7 +32,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Eligible to act as default Android Dialer -->
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -50,7 +49,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Real InCallService for Incoming, Outgoing, Active, Hold, Mute, Speaker & DTMF -->
         <service
             android:name=".telecom.RotaryInCallService"
             android:exported="true"
@@ -63,7 +61,6 @@
             </intent-filter>
         </service>
 
-        <!-- Call Screening Service for blocked numbers -->
         <service
             android:name=".telecom.RotaryCallScreeningService"
             android:exported="true"
@@ -73,7 +70,6 @@
             </intent-filter>
         </service>
 
-        <!-- Secure FileProvider for verified GitHub release APK updates -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

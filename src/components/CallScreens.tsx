@@ -1,26 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import {
   Grid3X3,
+  MessageSquare,
   Mic,
   MicOff,
   Pause,
   Phone,
   PhoneOff,
   Play,
+  ShieldAlert,
+  ShieldCheck,
   UserPlus,
   Volume2,
   X,
 } from 'lucide-react';
-import { formatDuration, formatPhoneDisplay } from '../data/seed';
+import { SMS_TEMPLATES, formatDuration, formatIndianPhone } from '../data/seed';
 import { rotaryAudio } from '../audio/rotaryAudio';
 import { ActiveCallState } from '../types';
-import { VintageHandsetHeader } from './VintageHandsetHeader';
 
 interface CallScreensProps {
   call: ActiveCallState;
   rotaryVolume: number;
   onAnswer: () => void;
   onEnd: () => void;
+  onDeclineWithSms: (text: string) => void;
   onToggleMute: () => void;
   onToggleSpeaker: () => void;
   onToggleHold: () => void;
@@ -36,6 +39,7 @@ export const CallScreens: React.FC<CallScreensProps> = ({
   rotaryVolume,
   onAnswer,
   onEnd,
+  onDeclineWithSms,
   onToggleMute,
   onToggleSpeaker,
   onToggleHold,
@@ -44,93 +48,158 @@ export const CallScreens: React.FC<CallScreensProps> = ({
   onAddSecondCall,
 }) => {
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [smsOpen, setSmsOpen] = useState(false);
+  const [smsLang, setSmsLang] = useState<'EN' | 'HI'>('EN');
   const [addingCall, setAddingCall] = useState(false);
-  const [secondNumber, setSecondNumber] = useState('');
+  const [secondNumber, setSecondNumber] = useState('+91 ');
 
   useEffect(() => {
     if (call.phase !== 'active' || !call.connectedAt) {
       setElapsedSec(0);
       return;
     }
-    const tick = () => {
-      setElapsedSec(Math.floor((Date.now() - call.connectedAt!) / 1000));
-    };
+    const tick = () => setElapsedSec(Math.floor((Date.now() - call.connectedAt!) / 1000));
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [call]);
 
-  if (call.phase === 'idle') return null;
+  useEffect(() => {
+    if (call.phase !== 'incoming') setSmsOpen(false);
+    if (call.phase !== 'active') setAddingCall(false);
+  }, [call.phase]);
 
-  const isRinging = call.phase === 'incoming';
-  const simLabel = call.simSlot === 'sim1' ? 'SIM 1 · Primary' : 'SIM 2 · Business';
+  if (call.phase === 'idle') return null;
 
   const statusText =
     call.phase === 'incoming'
       ? 'Incoming Call'
       : call.phase === 'outgoing'
-        ? 'Calling (Simulated Preview)…'
+        ? 'Calling…'
         : call.phase === 'ended'
           ? call.endReason || 'Call Ended'
           : call.held
             ? 'On Hold'
-            : `Connected · ${formatDuration(elapsedSec)}`;
+            : formatDuration(elapsedSec);
+
+  const visibleTemplates = SMS_TEMPLATES.filter((t) => t.lang === smsLang);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!secondNumber.trim()) return;
     onAddSecondCall(secondNumber.trim());
-    setSecondNumber('');
+    setSecondNumber('+91 ');
     setAddingCall(false);
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center leather-surface p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Call screen"
     >
-      <div className="bakelite-shell relative flex w-full max-w-[400px] flex-col justify-between overflow-hidden rounded-[28px] border border-amber-500/35 px-6 py-7 text-amber-50 min-h-[610px]">
-        {/* Top Handset & Line Info */}
+      <div className="flex h-full w-full max-w-[410px] flex-col justify-between py-6">
+        {/* Top Caller Display Card */}
         <div className="text-center">
-          <VintageHandsetHeader ringing={isRinging} />
-          <p className="mt-2 font-mono-tech text-[11px] tracking-[0.14em] text-amber-200/70">
-            {simLabel}
-          </p>
+          <div className="text-xs tracking-[0.16em] text-[var(--ink-sand)]">
+            {call.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'} · {call.carrier}
+          </div>
 
-          <div className="ivory-plate mx-auto mt-5 rounded-xl border-2 border-[#7b5822] px-5 py-5">
-            <p className="text-xs font-medium tracking-[0.1em] text-[#6d4f22]">
+          <div className="glass-plate mx-auto mt-4 rounded-[24px] px-5 py-6">
+            <p className="text-xs font-medium tracking-[0.1em] text-[var(--ink-sand)]">
               {statusText}
             </p>
-            <h2 className="engraved-dark mt-2 font-display text-3xl font-bold leading-tight truncate">
-              {call.name || formatPhoneDisplay(call.phone)}
-            </h2>
+            <h1 className="engraved-ink mt-2 font-display text-4xl font-bold leading-tight truncate">
+              {call.name || formatIndianPhone(call.phone)}
+            </h1>
             {call.name && (
-              <p className="mt-1 font-mono-tech text-sm text-[#4e3819]">
-                {formatPhoneDisplay(call.phone)}
+              <p className="mt-1 font-mono-tech text-sm text-[var(--ink-sand)]">
+                {formatIndianPhone(call.phone)}
+              </p>
+            )}
+            {call.isAllowlisted && (
+              <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Allowlist Caller
+              </p>
+            )}
+            {call.isSpam && (
+              <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-red-300">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Possible Spam (+91 140/160)
+              </p>
+            )}
+            {call.isEmergency && (
+              <p className="mt-2 text-xs font-semibold text-red-300">
+                Emergency Service
               </p>
             )}
             {call.secondCallPhone && (
-              <p className="mt-2 border-t border-[#8b6a35]/30 pt-2 text-xs text-[#5d4219] tabular-nums">
-                Second line held: {formatPhoneDisplay(call.secondCallPhone)}
+              <p className="mt-2 border-t border-white/15 pt-2 text-xs text-[var(--ink-sand)] tabular-nums">
+                Second call held: {formatIndianPhone(call.secondCallPhone)}
+              </p>
+            )}
+            {call.smsSentText && (
+              <p className="mt-2 border-t border-white/15 pt-2 text-xs text-white/85">
+                SMS sent: “{call.smsSentText}”
               </p>
             )}
           </div>
         </div>
 
-        {/* Middle Dynamic Area: DTMF Keypad or Add Call Form */}
-        <div className="my-5 flex-1 flex flex-col justify-center">
-          {addingCall ? (
-            <form onSubmit={handleAddSubmit} className="space-y-3 rounded-xl border border-amber-500/30 bg-[#17110c]/90 p-4">
+        {/* Center Dynamic Section */}
+        <div className="my-6 flex flex-1 flex-col justify-center">
+          {call.phase === 'incoming' && smsOpen ? (
+            <div className="glass-panel rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-display text-lg font-semibold text-amber-100">
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => setSmsLang('EN')}
+                    className={`min-h-[32px] rounded-lg px-3 text-xs font-medium cursor-pointer ${
+                      smsLang === 'EN' ? 'bg-white text-zinc-950' : 'glass-btn text-[var(--ink-sand)]'
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    onClick={() => setSmsLang('HI')}
+                    className={`min-h-[32px] rounded-lg px-3 text-xs font-medium cursor-pointer ${
+                      smsLang === 'HI' ? 'bg-white text-zinc-950' : 'glass-btn text-[var(--ink-sand)]'
+                    }`}
+                  >
+                    हिन्दी
+                  </button>
+                </div>
+                <button
+                  onClick={() => setSmsOpen(false)}
+                  className="glass-btn flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-ivory)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                {visibleTemplates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    onClick={() => onDeclineWithSms(tpl.text)}
+                    className="glass-btn w-full rounded-xl px-3.5 py-3 text-left text-xs leading-relaxed text-[var(--ink-ivory)] cursor-pointer"
+                  >
+                    {tpl.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : addingCall ? (
+            <form onSubmit={handleAddSubmit} className="glass-panel rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-xl font-bold text-[var(--ink-ivory)]">
                   Add Second Call
                 </span>
                 <button
                   type="button"
                   onClick={() => setAddingCall(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded border border-amber-500/25 text-amber-200 cursor-pointer"
+                  className="glass-btn flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-ivory)] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -139,26 +208,22 @@ export const CallScreens: React.FC<CallScreensProps> = ({
                 autoFocus
                 value={secondNumber}
                 onChange={(e) => setSecondNumber(e.target.value)}
-                placeholder="Enter number to dial"
-                className="font-mono-tech w-full rounded-lg border border-amber-500/35 bg-[#231912] px-3 py-2.5 text-sm text-amber-50 outline-none"
+                className="font-mono-tech w-full rounded-lg border border-[var(--line-subtle)] bg-black/30 px-3 py-2.5 text-sm text-[var(--ink-ivory)]"
               />
               <button
                 type="submit"
-                className="handset-call-btn min-h-[42px] w-full rounded-lg text-sm font-medium text-amber-50 cursor-pointer"
+                className="brass-call-btn min-h-[44px] w-full rounded-xl text-sm font-medium text-amber-50 cursor-pointer"
               >
-                Dial Second Line
+                Dial Line
               </button>
             </form>
           ) : call.phase === 'active' && call.dtmfOpen ? (
-            <div className="space-y-3 rounded-xl border border-amber-500/30 bg-[#140e0a]/90 p-4">
-              <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
-                <span className="font-mono-tech text-sm tracking-widest text-amber-100 min-h-[20px]">
-                  {call.dtmfDigits || 'DTMF Keypad'}
+            <div className="glass-panel rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-[var(--line-subtle)] pb-2">
+                <span className="font-mono-tech text-sm tracking-widest text-[var(--ink-ivory)] min-h-[20px]">
+                  {call.dtmfDigits || 'DTMF'}
                 </span>
-                <button
-                  onClick={onToggleDtmf}
-                  className="text-xs text-amber-300/85 hover:text-amber-100 cursor-pointer"
-                >
+                <button onClick={onToggleDtmf} className="text-xs text-[var(--ink-brass)] cursor-pointer">
                   Hide
                 </button>
               </div>
@@ -170,125 +235,120 @@ export const CallScreens: React.FC<CallScreensProps> = ({
                       rotaryAudio.playDTMF(key, Math.max(0.35, rotaryVolume));
                       onDtmfDigit(key);
                     }}
-                    className="copper-control flex h-12 items-center justify-center rounded-lg font-display text-2xl font-bold text-amber-100 cursor-pointer"
+                    className="glass-btn flex h-12 items-center justify-center rounded-xl font-display text-2xl font-bold text-[var(--ink-ivory)] cursor-pointer"
                   >
                     {key}
                   </button>
                 ))}
               </div>
             </div>
-          ) : (call.phase === 'active' || call.phase === 'outgoing') ? (
+          ) : call.phase === 'active' || call.phase === 'outgoing' ? (
             <div className="grid grid-cols-3 gap-3">
-              <ControlButton
+              <CallCtrl
                 icon={call.muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                 label={call.muted ? 'Muted' : 'Mute'}
                 active={call.muted}
                 onClick={onToggleMute}
               />
-              <ControlButton
+              <CallCtrl
                 icon={<Volume2 className="h-5 w-5" />}
                 label="Speaker"
                 active={call.speaker}
                 onClick={onToggleSpeaker}
               />
-              <ControlButton
+              <CallCtrl
                 icon={call.held ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
                 label={call.held ? 'Resume' : 'Hold'}
                 active={call.held}
                 disabled={call.phase !== 'active'}
                 onClick={onToggleHold}
               />
-              <ControlButton
+              <CallCtrl
                 icon={<UserPlus className="h-5 w-5" />}
                 label="Add Call"
                 disabled={call.phase !== 'active'}
                 onClick={() => setAddingCall(true)}
               />
-              <ControlButton
+              <CallCtrl
                 icon={<Grid3X3 className="h-5 w-5" />}
                 label="Keypad"
                 active={call.dtmfOpen}
                 disabled={call.phase !== 'active'}
                 onClick={onToggleDtmf}
               />
-              <div className="flex flex-col items-center justify-center rounded-xl border border-amber-500/15 bg-black/25 p-2 text-center">
-                <span className="text-[11px] text-amber-200/60 leading-tight">
-                  Preview mode
-                </span>
-                <span className="text-[10px] text-amber-200/45 mt-0.5 leading-tight">
-                  No cellular SIM
-                </span>
+              <div className="glass-panel flex flex-col items-center justify-center rounded-2xl p-2 text-center">
+                <span className="text-[11px] text-[var(--ink-sand)]">Preview</span>
               </div>
             </div>
-          ) : (
-            <p className="text-center text-xs leading-relaxed text-amber-200/65 px-4">
-              {call.phase === 'incoming'
-                ? 'Accept to test active call controls, hold, mute, and brass DTMF keypad.'
-                : 'Returned to cradle.'}
-            </p>
-          )}
+          ) : null}
         </div>
 
-        {/* Bottom Primary Call Action Buttons */}
-        <div className="flex items-center justify-center gap-6 pt-2">
-          {call.phase === 'incoming' ? (
-            <>
+        {/* Bottom Action Controls */}
+        <div className="space-y-4">
+          {call.phase === 'incoming' && !smsOpen && (
+            <div className="flex justify-center">
+              <button
+                onClick={() => setSmsOpen(true)}
+                className="glass-btn flex min-h-[42px] items-center gap-2 rounded-full px-5 text-xs font-medium text-[var(--ink-ivory)] cursor-pointer"
+              >
+                <MessageSquare className="h-4 w-4 text-[var(--ink-brass)]" />
+                Decline with SMS (EN / हिं)
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-center gap-8">
+            {call.phase === 'incoming' ? (
+              <>
+                <button
+                  onClick={onEnd}
+                  className="crimson-end-btn flex h-17 w-17 items-center justify-center rounded-full text-amber-50 cursor-pointer"
+                  aria-label="Decline call"
+                >
+                  <PhoneOff className="h-7 w-7" />
+                </button>
+                <button
+                  onClick={onAnswer}
+                  className="brass-call-btn animate-ring-subtle flex h-17 w-17 items-center justify-center rounded-full text-amber-50 cursor-pointer"
+                  aria-label="Answer call"
+                >
+                  <Phone className="h-7 w-7" />
+                </button>
+              </>
+            ) : call.phase !== 'ended' ? (
               <button
                 onClick={onEnd}
-                className="handset-end-btn flex h-16 w-16 items-center justify-center rounded-full text-amber-50 cursor-pointer"
-                aria-label="Decline call"
+                className="crimson-end-btn flex h-16 w-32 items-center justify-center gap-2 rounded-full text-sm font-medium text-amber-50 cursor-pointer"
+                aria-label="End call"
               >
-                <PhoneOff className="h-6 w-6" />
+                <PhoneOff className="h-5 w-5" />
+                End Call
               </button>
-              <button
-                onClick={onAnswer}
-                className="handset-call-btn flex h-16 w-16 items-center justify-center rounded-full text-amber-50 cursor-pointer"
-                aria-label="Answer call"
-              >
-                <Phone className="h-6 w-6" />
-              </button>
-            </>
-          ) : call.phase !== 'ended' ? (
-            <button
-              onClick={onEnd}
-              className="handset-end-btn flex h-16 w-28 items-center justify-center gap-2 rounded-full text-sm font-medium text-amber-50 cursor-pointer"
-              aria-label="End call"
-            >
-              <PhoneOff className="h-5 w-5" />
-              End Call
-            </button>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
   );
 };
 
-interface ControlButtonProps {
+const CallCtrl: React.FC<{
   icon: React.ReactNode;
   label: string;
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
-}
-
-const ControlButton: React.FC<ControlButtonProps> = ({
-  icon,
-  label,
-  active = false,
-  disabled = false,
-  onClick,
-}) => (
+}> = ({ icon, label, active, disabled, onClick }) => (
   <button
     onClick={onClick}
     disabled={disabled}
-    className={`flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+    className={`flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-xs cursor-pointer disabled:opacity-40 ${
       active
-        ? 'border-amber-400/80 bg-amber-600/28 text-amber-50'
-        : 'copper-control text-amber-100/85'
+        ? 'border-white/40 bg-white/20 text-white'
+        : 'glass-btn text-[var(--ink-sand)]'
     }`}
   >
     {icon}
-    <span className="whitespace-nowrap">{label}</span>
+    <span>{label}</span>
   </button>
 );

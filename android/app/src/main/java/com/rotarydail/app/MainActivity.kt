@@ -5,98 +5,96 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.telecom.TelecomManager
+import android.telephony.SmsManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import com.rotarydail.app.audio.RotarySoundEngine
+import com.rotarydail.app.data.DeviceRepositories
 import com.rotarydail.app.telecom.SimAccountManager
-import com.rotarydail.app.ui.components.MechanicalRotaryDial
+import com.rotarydail.app.ui.screens.RotaryDailApp
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var simAccountManager: SimAccountManager
+    private lateinit var repositories: DeviceRepositories
+    private lateinit var soundEngine: RotarySoundEngine
+    private var refreshTrigger by mutableIntStateOf(0)
 
     private val defaultDialerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) { /* RoleManager result reflected automatically in TelecomManager */ }
+    ) {
+        refreshTrigger++
+    }
 
     private val permissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Refresh SIM accounts and contacts after grant */ }
+    ) {
+        refreshTrigger++
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
         simAccountManager = SimAccountManager(this)
+        repositories = DeviceRepositories(this)
+        soundEngine = RotarySoundEngine()
+
         requestCorePermissions()
-        requestDefaultDialerRole()
 
         setContent {
-            var dialedNumber by remember { mutableStateOf("") }
-            val simAccounts = remember { simAccountManager.getAvailableSimAccounts() }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF140E0A))
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Rotary dail",
-                        color = Color(0xFFE7C67E),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = if (dialedNumber.isEmpty()) "—" else dialedNumber,
-                        color = Color(0xFFF3E7CF),
-                        fontSize = 30.sp,
-                        fontFamily = FontFamily.Serif
-                    )
-                }
-
-                MechanicalRotaryDial(
-                    modifier = Modifier.size(310.dp),
-                    onDigitDialed = { digit ->
-                        if (dialedNumber.length < 16) dialedNumber += digit
-                    }
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    Button(onClick = { dialedNumber = "" }) { Text("Clear") }
-                    Button(onClick = {
-                        if (dialedNumber.isNotEmpty()) {
-                            simAccountManager.placeCall(
-                                number = dialedNumber,
-                                accountHandle = simAccounts.firstOrNull()?.handle
-                            )
-                        }
-                    }) { Text("Call") }
-                    Button(onClick = {
-                        if (dialedNumber.isNotEmpty()) dialedNumber = dialedNumber.dropLast(1)
-                    }) { Text("Delete") }
-                }
-            }
+            RotaryDailApp(
+                repos = repositories,
+                simManager = simAccountManager,
+                soundEngine = soundEngine,
+                refreshTrigger = refreshTrigger,
+                onSendQuickSms = { phone, message -> sendQuickDeclineSms(phone, message) },
+                onRequestRoleDialer = { requestDefaultDialerRole() },
+                onOpenContactsInsert = { openSystemAddContact() }
+            )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshTrigger++
+    }
+
+    override fun onDestroy() {
+        soundEngine.release()
+        super.onDestroy()
+    }
+
+    private fun sendQuickDeclineSms(phone: String, message: String) {
+        val clean = phone.trim()
+        if (clean.isEmpty()) return
+        try {
+            val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getDefault()
+            }
+            smsManager.sendTextMessage(clean, null, message, null, null)
+            Toast.makeText(this, "SMS reply sent", Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {
+            Toast.makeText(this, "SMS permission needed to send quick reply", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openSystemAddContact() {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            type = ContactsContract.Contacts.CONTENT_TYPE
+        }
+        runCatching { startActivity(intent) }
     }
 
     private fun requestCorePermissions() {
@@ -107,7 +105,8 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.READ_CONTACTS,
                 Manifest.permission.WRITE_CONTACTS,
                 Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.ANSWER_PHONE_CALLS
+                Manifest.permission.ANSWER_PHONE_CALLS,
+                Manifest.permission.SEND_SMS
             )
         )
     }
@@ -121,6 +120,8 @@ class MainActivity : ComponentActivity() {
                 defaultDialerLauncher.launch(
                     roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)
                 )
+            } else {
+                Toast.makeText(this, "Rotary dail is already your default dialer", Toast.LENGTH_SHORT).show()
             }
         } else {
             val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {

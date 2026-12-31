@@ -1,22 +1,41 @@
 import React, { useMemo, useState } from 'react';
-import { Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, ShieldBan, UserPlus } from 'lucide-react';
-import { formatDuration, formatPhoneDisplay, formatTimestamp } from '../data/seed';
+import {
+  MoreVertical,
+  Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
+  ShieldBan,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
+import { formatIndianPhone, formatDuration, formatTimestamp } from '../data/seed';
 import { CallDirection, CallRecord } from '../types';
 
 interface RecentsViewProps {
   recents: CallRecord[];
-  blockedNumbers: string[];
+  missedCount: number;
+  allowlistKeys: Set<string>;
+  blockedKeys: Set<string>;
+  onOpenMenu: () => void;
+  onMissedOpened: () => void;
   onCall: (phone: string, name?: string) => void;
   onToggleBlock: (phone: string) => void;
+  onToggleAllowlist: (phone: string, name?: string) => void;
   onSaveUnknown: (phone: string) => void;
   onClearRecents: () => void;
 }
 
 export const RecentsView: React.FC<RecentsViewProps> = ({
   recents,
-  blockedNumbers,
+  missedCount,
+  allowlistKeys,
+  blockedKeys,
+  onOpenMenu,
+  onMissedOpened,
   onCall,
   onToggleBlock,
+  onToggleAllowlist,
   onSaveUnknown,
   onClearRecents,
 }) => {
@@ -28,69 +47,109 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
     return sorted.filter((r) => r.direction === filter);
   }, [recents, filter]);
 
-  const counts = useMemo(
-    () => ({
-      all: recents.length,
-      incoming: recents.filter((r) => r.direction === 'incoming').length,
-      outgoing: recents.filter((r) => r.direction === 'outgoing').length,
-      missed: recents.filter((r) => r.direction === 'missed').length,
-    }),
+  const totalMissedRecords = useMemo(
+    () => recents.filter((r) => r.direction === 'missed').length,
     [recents]
   );
 
+  const handleTab = (next: 'all' | CallDirection) => {
+    setFilter(next);
+    if (next === 'missed') {
+      onMissedOpened();
+    }
+  };
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-[var(--line-hairline)] px-4 py-3.5">
+      {/* Header with 3-dot overflow menu (no Settings icon or label) */}
+      <header className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[var(--line-subtle)]">
         <div>
-          <h2 className="font-display text-2xl font-semibold tracking-wide text-[var(--ink-primary)] leading-none">
+          <h1 className="font-display text-3xl font-bold leading-none text-[var(--ink-ivory)]">
             Recents
-          </h2>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)] tabular-nums">
-            {recents.length} logged · {counts.missed} missed
+          </h1>
+          <p className="mt-1 text-xs text-[var(--ink-sand)] tabular-nums">
+            {recents.length} calls · {totalMissedRecords} missed
           </p>
         </div>
-        {recents.length > 0 && (
+        <div className="flex items-center gap-2">
+          {recents.length > 0 && (
+            <button
+              onClick={onClearRecents}
+              className="glass-btn min-h-[38px] rounded-lg px-3 text-xs text-[var(--ink-ivory)] cursor-pointer whitespace-nowrap"
+            >
+              Clear
+            </button>
+          )}
           <button
-            onClick={onClearRecents}
-            className="min-h-[38px] rounded-lg border border-[var(--line-hairline)] px-3 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer whitespace-nowrap shrink-0"
+            onClick={onOpenMenu}
+            className="glass-btn flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-brass)] cursor-pointer"
+            aria-label="More options"
           >
-            Clear Log
+            <MoreVertical className="h-5 w-5" />
           </button>
-        )}
+        </div>
+      </header>
+
+      {/* Filter Bar — Missed ALWAYS displays count (0 when empty/cleared) */}
+      <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-[var(--line-subtle)] overflow-x-auto">
+        <button
+          onClick={() => handleTab('all')}
+          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'all'
+              ? 'bg-white text-zinc-950'
+              : 'glass-btn text-[var(--ink-sand)]'
+          }`}
+        >
+          All
+        </button>
+
+        <button
+          onClick={() => handleTab('missed')}
+          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap tabular-nums cursor-pointer transition-colors ${
+            filter === 'missed'
+              ? 'bg-white text-zinc-950'
+              : 'glass-btn text-[var(--ink-ivory)]'
+          }`}
+        >
+          Missed ({missedCount})
+        </button>
+
+        <button
+          onClick={() => handleTab('incoming')}
+          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'incoming'
+              ? 'bg-white text-zinc-950'
+              : 'glass-btn text-[var(--ink-sand)]'
+          }`}
+        >
+          Incoming
+        </button>
+
+        <button
+          onClick={() => handleTab('outgoing')}
+          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'outgoing'
+              ? 'bg-white text-zinc-950'
+              : 'glass-btn text-[var(--ink-sand)]'
+          }`}
+        >
+          Outgoing
+        </button>
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 border-b border-[var(--line-hairline)] px-4 py-2.5 overflow-x-auto">
-        {(
-          [
-            { id: 'all', label: `All (${counts.all})` },
-            { id: 'incoming', label: 'Incoming' },
-            { id: 'outgoing', label: 'Outgoing' },
-            { id: 'missed', label: 'Missed' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`min-h-[34px] rounded-md px-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              filter === tab.id
-                ? 'bg-[var(--ink-brass)] text-[#16100a]'
-                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-ledger-alt)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="vintage-scroll flex-1 divide-y divide-[var(--line-hairline)] overflow-y-auto px-2">
+      {/* Frosted Leather Call History List */}
+      <div className="vintage-scroll flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24">
         {filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-[var(--ink-secondary)]">
-            No call entries under this filter.
+          <div className="glass-panel rounded-2xl p-8 text-center text-sm text-[var(--ink-sand)]">
+            {filter === 'missed'
+              ? 'No missed calls (0).'
+              : 'No call records in this view.'}
           </div>
         ) : (
           filtered.map((item) => {
-            const isBlocked = blockedNumbers.includes(item.phone);
+            const key = item.phone.replace(/[^0-9]/g, '').slice(-10);
+            const isBlocked = blockedKeys.has(key);
+            const isAllowed = allowlistKeys.has(key);
             const DirIcon =
               item.direction === 'incoming'
                 ? PhoneIncoming
@@ -101,48 +160,54 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
             return (
               <div
                 key={item.id}
-                className="flex min-h-[70px] items-center justify-between gap-2 px-2 py-2.5 hover:bg-[var(--surface-ledger-alt)]/70"
+                className="glass-panel flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3"
               >
-                <div className="flex flex-1 min-w-0 items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
-                    className={`mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--line-hairline)] ${
+                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line-subtle)] bg-black/25 ${
                       item.direction === 'missed'
-                        ? 'text-red-700 dark:text-red-400'
+                        ? 'text-red-300'
                         : item.direction === 'incoming'
-                          ? 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-emerald-300'
                           : 'text-[var(--ink-brass)]'
                     }`}
                   >
-                    <DirIcon className="h-3.5 w-3.5" />
+                    <DirIcon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-display text-lg font-semibold leading-tight truncate ${
-                          item.direction === 'missed'
-                            ? 'text-red-800 dark:text-red-300'
-                            : 'text-[var(--ink-primary)]'
+                        className={`font-display text-lg font-bold leading-tight truncate ${
+                          item.direction === 'missed' ? 'text-red-200' : 'text-[var(--ink-ivory)]'
                         }`}
                       >
-                        {item.name || formatPhoneDisplay(item.phone)}
+                        {item.name || formatIndianPhone(item.phone)}
                       </span>
-                      {isBlocked && (
-                        <span className="text-[11px] text-red-700 dark:text-red-400">Blocked</span>
-                      )}
                     </div>
-                    <div className="mt-0.5 text-xs text-[var(--ink-secondary)] tabular-nums truncate">
-                      <span>{item.direction === 'missed' ? 'Missed' : item.direction === 'incoming' ? 'Incoming' : 'Outgoing'}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span>{item.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'}</span>
+                    <div className="mt-0.5 text-[11px] text-[var(--ink-sand)] tabular-nums truncate">
+                      <span>{item.carrier}</span>
                       {item.durationSec > 0 && (
                         <>
-                          <span aria-hidden="true"> · </span>
+                          <span> · </span>
                           <span>{formatDuration(item.durationSec)}</span>
                         </>
                       )}
-                      <span aria-hidden="true"> · </span>
+                      <span> · </span>
                       <span>{formatTimestamp(item.timestamp)}</span>
                     </div>
+                    {(item.blockedReason || item.spamFlag || isAllowed || isBlocked) && (
+                      <div className="mt-0.5 text-[11px] text-[var(--ink-brass)]">
+                        {item.blockedReason
+                          ? item.blockedReason
+                          : isAllowed
+                            ? 'Allowlisted'
+                            : isBlocked
+                              ? 'Blocked'
+                              : item.spamFlag
+                                ? 'Possible Spam (140/160)'
+                                : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -150,30 +215,37 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                   {!item.name && (
                     <button
                       onClick={() => onSaveUnknown(item.phone)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                      aria-label={`Add ${item.phone} to contacts`}
-                      title="Add to contacts"
+                      className="glass-btn flex h-9 w-9 items-center justify-center rounded-lg text-[var(--ink-sand)] cursor-pointer"
+                      aria-label="Save number to contacts"
+                      title="Save contact"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <button
-                    onClick={() => onToggleBlock(item.phone)}
-                    className={`flex h-10 w-10 items-center justify-center rounded-lg border cursor-pointer ${
-                      isBlocked
-                        ? 'border-red-700/50 text-red-700 dark:text-red-300'
-                        : 'border-[var(--line-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    onClick={() => onToggleAllowlist(item.phone, item.name)}
+                    className={`glass-btn flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer ${
+                      isAllowed ? 'text-emerald-300 border-emerald-400/50' : 'text-[var(--ink-sand)]'
                     }`}
-                    aria-label={isBlocked ? `Unblock ${item.phone}` : `Block ${item.phone}`}
-                    title={isBlocked ? 'Unblock number' : 'Block number'}
+                    aria-label={isAllowed ? 'Remove from Allowlist' : 'Add to Allowlist'}
+                    title={isAllowed ? 'In Allowlist' : 'Add to Allowlist'}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => onToggleBlock(item.phone)}
+                    className={`glass-btn flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer ${
+                      isBlocked ? 'text-red-300 border-red-400/50' : 'text-[var(--ink-sand)]'
+                    }`}
+                    aria-label={isBlocked ? 'Unblock number' : 'Block number'}
+                    title={isBlocked ? 'Unblock' : 'Block'}
                   >
                     <ShieldBan className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => onCall(item.phone, item.name)}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line-hairline)] text-[var(--ink-brass)] hover:border-[var(--line-brass)] hover:bg-amber-600/10 cursor-pointer"
-                    aria-label={`Call back ${item.name || item.phone}`}
-                    title="Call back"
+                    className="brass-call-btn flex h-10 w-10 items-center justify-center rounded-full text-amber-50 cursor-pointer"
+                    aria-label={`Call ${item.name || item.phone}`}
                   >
                     <Phone className="h-4 w-4" />
                   </button>

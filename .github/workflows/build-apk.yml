@@ -1,0 +1,66 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android APK
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+            gradle assembleRelease --no-daemon
+            APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          else
+            gradle assembleDebug --no-daemon
+            APK_SRC=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          fi
+          mkdir -p ../release-out
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          cp "$APK_SRC" "../release-out/Rotary-dail-v${VERSION}.apk"
+          echo "APK_NAME=Rotary-dail-v${VERSION}.apk" >> "$GITHUB_ENV"
+          echo "APP_VERSION=v${VERSION}" >> "$GITHUB_ENV"
+          ls -lh ../release-out/
+
+      - name: Publish APK directly to GitHub Latest Release (not zip)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || env.APP_VERSION }}
+          name: "Rotary dail ${{ env.APP_VERSION }}"
+          make_latest: true
+          draft: false
+          prerelease: false
+          body: |
+            Direct installable Android APK for **Rotary dail** (`com.rotarydail.app`).
+
+            Download `${{ env.APK_NAME }}` directly below and tap to install on Android (no zip extraction required).
+          files: release-out/${{ env.APK_NAME }}

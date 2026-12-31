@@ -1,23 +1,23 @@
-# Rotary dail — Native Android Project (`com.rotarydail.app`)
+# Rotary dail — Android APK (`com.rotarydail.app` v2.0.0)
 
-This directory contains the native **Kotlin + Jetpack Compose** project source for **Rotary dail**, designed to compile into a genuine Android SIM dialer APK.
+Native **Kotlin + Jetpack Compose** Android default dialer matching the black glassmorphism India (`+91`) preview pin-to-pin.
 
-## Build the APK in Android Studio
-1. Open the `/android` folder in **Android Studio Hedgehog / Ladybug or newer**.
-2. Let Gradle sync (`compileSdk = 35`, `minSdk = 26`, `applicationId = "com.rotarydail.app"`).
-3. Configure your release signing keystore in `android/app/build.gradle.kts` (`signingConfigs`) so all future updates keep the exact same signing certificate.
-4. Run **Build → Generate Signed Bundle / APK** or execute `./gradlew assembleRelease`.
+## Direct APK Download via GitHub Releases (No ZIP)
+This repository includes `.github/workflows/build-apk.yml`.
+Every push to `main` (or tag like `v2.0.0`) automatically builds the installable `.apk` and publishes **`Rotary-dail-v2.0.0.apk`** directly under the **Releases → Latest** section of your GitHub repository.
 
-## Real Android Components Included
-- `MainActivity.kt` — Requests `ROLE_DIALER` via `RoleManager`, runtime permissions, and mounts the Compose rotary dialer.
-- `telecom/SimAccountManager.kt` — Reads real dual-SIM accounts via `TelecomManager.callCapablePhoneAccounts` and places cellular calls with `EXTRA_PHONE_ACCOUNT_HANDLE`.
-- `telecom/RotaryInCallService.kt` — Genuine `InCallService` binding incoming, outgoing, active, hold, mute, speaker, and DTMF keypad tones.
-- `telecom/RotaryCallScreeningService.kt` — Blocks calls listed in local screening preferences.
-- `update/GitHubUpdateManager.kt` — Checks GitHub Releases API, streams APK download progress, verifies optional SHA-256 digests, and launches the system `PackageInstaller` via `FileProvider` without bypassing Android security.
-- `ui/components/MechanicalRotaryDial.kt` — Touch-driven clockwise rotary wheel in Jetpack Compose with spring-return animation and haptics.
+### Optional: Production Signing Key (for seamless updates)
+To ensure future updates install cleanly over older versions without uninstalling, add these **Repository Secrets** on GitHub (`Settings → Secrets and variables → Actions`):
+- `KEYSTORE_BASE64`: base64-encoded `.jks` keystore file
+- `KEYSTORE_PASSWORD`: keystore password
+- `KEY_ALIAS`: key alias
+- `KEY_PASSWORD`: key password
 
-## Still Needed Before Play/Release Distribution
-- Add your production keystore credentials (never commit keys to git) and set your GitHub `owner`/`repo` slug in `GitHubUpdateManager`.
-- Complete the full Compose screens for Contacts (`ContactsContract`), Recents (`CallLog.Calls`), Settings (`DataStore`), and the active `InCallService` Compose overlay matching the web preview design.
-- Add bundled audio files (`res/raw/*.wav`) for `SoundPool` rotary clicks and brass bell ringtones.
-- Test dual-SIM handoff, call screening, and default-dialer behavior on a physical Android device with active SIM cards.
+Without secrets, the workflow still builds and publishes a ready-to-install debug APK directly on the Latest Release page.
+
+## Included Native Features
+- **Black Glassmorphism UI**: Smoked dark panels, `+91` plate, brushed-brass rotary wheel, glossy black Bakelite center cap.
+- **Exact 3-Tab Bottom Bar**: `Dial` · `Recents` (with `Missed` count starting at `0`) · `Contacts`.
+- **Universal `⋮` Menu**: India call rules, Allowlist, DND schedule, Dual-SIM carriers (`Jio`/`Airtel`/`Vi`/`BSNL`), audio sliders, mute, and direct GitHub `.apk` updater.
+- **Real Telecom APIs**: `ROLE_DIALER`, `TelecomManager` dual-SIM call placement, `InCallService` (Mute, Speaker, Hold, DTMF), `CallScreeningService` (Emergency `112/100/108/101`, Allowlist bypass, Blocklist, Private, `+91 140/160` spam filter, Block Unknown, DND), `ContactsContract`, `CallLog.Calls`, and English/Hindi Quick Decline SMS (`SmsManager`).
+- **Real Mechanical Audio**: Procedural `AudioTrack` synthesis (`RotarySoundEngine.kt`) producing rotary clicks, finger-stop clack, spring-return pulses, receiver pickup, and hang-up sounds with zero missing asset files.

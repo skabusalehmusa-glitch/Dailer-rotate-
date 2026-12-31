@@ -1,6 +1,10 @@
-export type AppTab = 'dial' | 'contacts' | 'recents' | 'settings';
+export type AppTab = 'dial' | 'recents' | 'contacts';
 
 export type CallDirection = 'incoming' | 'outgoing' | 'missed';
+
+export type IndianCarrier = 'Jio' | 'Airtel' | 'Vi' | 'BSNL';
+
+export type SimSlotId = 'sim1' | 'sim2';
 
 export type RingtoneId =
   | 'double-brass-bell'
@@ -9,26 +13,23 @@ export type RingtoneId =
   | 'continental-tremolo'
   | 'whisper-gong';
 
-export type WallpaperId = 'walnut-study' | 'bankers-leather' | 'obsidian-bakelite' | 'aged-parchment';
-
-export type SimSlotId = 'sim1' | 'sim2';
+export type BackdropId = 'obsidian-glass' | 'bakelite-noir' | 'teak-wood' | 'dark-tan-leather';
 
 export interface SimLine {
   id: SimSlotId;
   slotLabel: string;
-  carrierName: string;
+  carrier: IndianCarrier;
   number: string;
 }
 
 export interface Contact {
   id: string;
   name: string;
-  phone: string;
-  role?: string;
+  phone: string;        // Stored in +91 or raw digits format
   city?: string;
   notes?: string;
   ringtone: RingtoneId;
-  favorite?: boolean;
+  allowlisted?: boolean; // Wish list / Allowlist — bypasses Block Unknown & DND
 }
 
 export interface CallRecord {
@@ -36,23 +37,46 @@ export interface CallRecord {
   name?: string;
   phone: string;
   direction: CallDirection;
+  unreadMissed?: boolean;
   timestamp: number;
   durationSec: number;
   simSlot: SimSlotId;
+  carrier: IndianCarrier;
+  spamFlag?: boolean;
+  blockedReason?: string;
+}
+
+export interface IndiaCallingRules {
+  blockUnknown: boolean;
+  blockPrivate: boolean;
+  blockSpamPrefixes: boolean; // +91 140 / 160 TRAI telemarketing series
+  dndEnabled: boolean;
+  dndStart: string;           // "22:00"
+  dndEnd: string;             // "07:00"
+  sim1Carrier: IndianCarrier;
+  sim2Carrier: IndianCarrier;
+  askSimEveryCall: boolean;
+  defaultSim: SimSlotId;
 }
 
 export interface AppSettings {
   rotaryVolume: number;       // 0 - 1
+  receiverVolume: number;     // 0 - 1
   ringingVolume: number;      // 0 - 1
+  muteEffects: boolean;
   defaultRingtone: RingtoneId;
-  wallpaper: WallpaperId;
-  dialSpeed: number;          // 0.6 (slow heavy spring) - 1.5 (brisk modern spring)
+  backdrop: BackdropId;
+  dialSpeed: number;          // 0.6 - 1.5
   vibrateOnDial: boolean;
   hapticFeedback: boolean;
-  theme: 'dark' | 'light';
   batterySaver: boolean;
-  askSimEveryCall: boolean;
-  defaultSim: SimSlotId;
+  rules: IndiaCallingRules;
+}
+
+export interface SmsTemplate {
+  id: string;
+  lang: 'EN' | 'HI';
+  text: string;
 }
 
 export type ActiveCallState =
@@ -62,6 +86,7 @@ export type ActiveCallState =
       phone: string;
       name?: string;
       simSlot: SimSlotId;
+      carrier: IndianCarrier;
       startedAt: number;
       connectedAt?: number;
       muted: boolean;
@@ -72,15 +97,16 @@ export type ActiveCallState =
       dtmfDigits: string;
       endReason?: string;
       ringtone: RingtoneId;
+      isEmergency?: boolean;
+      isAllowlisted?: boolean;
+      isSpam?: boolean;
+      smsSentText?: string;
     };
 
-export interface UpdateReleaseInfo {
-  currentVersion: string;
-  latestVersion: string;
-  publishedDate: string;
-  packageId: string;
-  signingFingerprint: string;
-  apkSizeMb: number;
-  notes: string[];
-  githubRepo: string;
-}
+export type ScreeningDecision = {
+  allowed: boolean;
+  reason?: string;
+  isAllowlisted?: boolean;
+  isEmergency?: boolean;
+  isSpam?: boolean;
+};
