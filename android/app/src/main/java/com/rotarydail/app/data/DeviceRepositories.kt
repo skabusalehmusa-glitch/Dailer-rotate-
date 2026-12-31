@@ -38,8 +38,8 @@ data class IndiaRulesState(
     val receiverVolume: Float = 0.78f,
     val dialSpeed: Float = 1.0f,
     val missedSeenAtMs: Long = 0L,
-    val githubOwner: String = "",
-    val githubRepo: String = ""
+    val githubOwner: String = "skabusalehmusa-glitch",
+    val githubRepo: String = "Dailer-rotate-"
 )
 
 class DeviceRepositories(private val context: Context) {
@@ -62,8 +62,8 @@ class DeviceRepositories(private val context: Context) {
         receiverVolume = prefs.getFloat("receiver_volume", 0.78f),
         dialSpeed = prefs.getFloat("dial_speed", 1.0f),
         missedSeenAtMs = prefs.getLong("missed_seen_at_ms", 0L),
-        githubOwner = prefs.getString("github_owner", "") ?: "",
-        githubRepo = prefs.getString("github_repo", "") ?: ""
+        githubOwner = prefs.getString("github_owner", "skabusalehmusa-glitch") ?: "skabusalehmusa-glitch",
+        githubRepo = prefs.getString("github_repo", "Dailer-rotate-") ?: "Dailer-rotate-"
     )
 
     fun saveRules(rules: IndiaRulesState) {

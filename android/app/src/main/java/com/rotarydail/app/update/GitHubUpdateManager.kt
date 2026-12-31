@@ -98,6 +98,13 @@ class GitHubUpdateManager(
         }
     }
 
+    fun openDirectApkDownload(apkDownloadUrl: String) {
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(apkDownloadUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
     fun launchSystemInstaller(apkFile: File) {
         val uri = FileProvider.getUriForFile(
             context,

@@ -1187,22 +1187,12 @@ private fun OverflowControlsSheet(
                         onClick = {
                             val rel = latestRelease
                             if (rel != null) {
-                                downloading = true
-                                downloadProgress = 0f
-                                scope.launch {
-                                    val mgr = GitHubUpdateManager(context, ownerInput.trim(), repoInput.trim())
-                                    val progJob = launch {
-                                        mgr.progress.collect { downloadProgress = it }
-                                    }
-                                    val apk = runCatching { mgr.downloadAndVerifyApk(rel) }.getOrNull()
-                                    progJob.cancel()
-                                    downloading = false
-                                    if (apk != null) {
-                                        updateStatus = "Opening Android installer…"
-                                        mgr.launchSystemInstaller(apk)
-                                    } else {
-                                        updateStatus = "Download failed. Try again."
-                                    }
+                                val mgr = GitHubUpdateManager(context, ownerInput.trim(), repoInput.trim())
+                                runCatching {
+                                    mgr.openDirectApkDownload(rel.apkDownloadUrl)
+                                    updateStatus = "Opening direct APK download…"
+                                }.onFailure {
+                                    updateStatus = "Could not open browser download link."
                                 }
                             }
                         },
@@ -1211,7 +1201,7 @@ private fun OverflowControlsSheet(
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Install APK", fontSize = 12.sp)
+                        Text("Download APK", fontSize = 12.sp)
                     }
                 }
             }
