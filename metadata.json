@@ -1,0 +1,6 @@
+{
+  "name": "Rotary dail",
+  "description": "Luxury antique 1930s-1950s mechanical rotary telephone SIM dialer for Android (com.rotarydail.app) with realistic Bakelite, brass, audio synthesis, contacts, recents, call screens, and full native Kotlin + Jetpack Compose project source.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
