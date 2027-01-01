@@ -1,8 +1,12 @@
 package com.rotarydail.app.telecom
 
+import android.content.Context
+import android.content.Intent
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import android.telecom.TelecomManager
+import com.rotarydail.app.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -12,12 +16,16 @@ data class ActiveCallUiState(
     val isMuted: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val isOnHold: Boolean = false,
-    val connectedTimeMs: Long = 0L
+    val connectedTimeMs: Long = 0L,
+    val simLabel: String = "",
+    val isPreview: Boolean = false
 )
 
 /**
  * Genuine Android InCallService backing Incoming, Outgoing, Active, Hold,
  * Mute, Speaker, and DTMF keypad controls when Rotary dail holds ROLE_DIALER.
+ * Immediately launches MainActivity so both outgoing and incoming calls display
+ * the black-glassmorphism Rotary dail call screen.
  */
 class RotaryInCallService : InCallService() {
 
@@ -35,6 +43,7 @@ class RotaryInCallService : InCallService() {
         currentCall = call
         call.registerCallback(callCallback)
         emitState(call)
+        bringCallScreenToFront()
     }
 
     override fun onCallRemoved(call: Call) {
@@ -44,6 +53,13 @@ class RotaryInCallService : InCallService() {
             currentCall = null
             _callState.value = null
         }
+    }
+
+    override fun onDestroy() {
+        if (activeInstance == this) {
+            activeInstance = null
+        }
+        super.onDestroy()
     }
 
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
@@ -83,6 +99,16 @@ class RotaryInCallService : InCallService() {
         currentCall?.stopDtmfTone()
     }
 
+    private fun resolveSimLabel(call: Call): String {
+        return try {
+            val handle = call.details.accountHandle ?: return ""
+            val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            tm.getPhoneAccount(handle)?.label?.toString().orEmpty()
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
     private fun emitState(call: Call) {
         _callState.value = ActiveCallUiState(
             phoneNumber = call.details.handle?.schemeSpecificPart.orEmpty(),
@@ -90,8 +116,25 @@ class RotaryInCallService : InCallService() {
             isMuted = callAudioState?.isMuted ?: false,
             isSpeakerOn = callAudioState?.route == CallAudioState.ROUTE_SPEAKER,
             isOnHold = call.state == Call.STATE_HOLDING,
-            connectedTimeMs = call.details.connectTimeMillis
+            connectedTimeMs = call.details.connectTimeMillis,
+            simLabel = resolveSimLabel(call),
+            isPreview = false
         )
+    }
+
+    private fun bringCallScreenToFront() {
+        try {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            // System restricts background start on some OEMs unless user is inside dialer
+        }
     }
 
     companion object {

@@ -44,11 +44,15 @@ object IndiaFormat {
         val d = raw.filter { it.isDigit() }
         if (d.isEmpty()) return "+91"
         if (isEmergency(d)) return d
-        val local = if (d.startsWith("91") && d.length > 2 && d.length <= 12) d.substring(2) else d
+        val local = when {
+            d.startsWith("91") && d.length > 10 && d.length <= 12 -> d.substring(2)
+            d.startsWith("0") && d.length == 11 -> d.substring(1)
+            else -> d
+        }
         return when {
             local.length <= 5 -> "+91 $local"
             local.length <= 10 -> "+91 ${local.substring(0, 5)} ${local.substring(5)}"
-            else -> "+$d"
+            else -> "+91 $local"
         }
     }
 

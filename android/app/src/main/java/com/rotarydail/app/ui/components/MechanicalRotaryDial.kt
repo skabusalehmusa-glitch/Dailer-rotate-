@@ -20,6 +20,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.rotarydail.app.audio.RotarySoundEngine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.*
 
@@ -31,20 +33,29 @@ private data class HoleDef(
     val pulses: Int
 )
 
-private const val STOP_DEG = 30f
+private const val STOP_DEG = 32f
 private const val STEP_DEG = 28.5f
 
 private val LETTERS = listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PRS", "TUV", "WXY", "OPR")
 private val HOLES = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").mapIndexed { idx, d ->
     val angle = -28f - STEP_DEG * idx
-    HoleDef(digit = d, letters = LETTERS[idx], angleDeg = angle, maxPullDeg = STOP_DEG - angle, pulses = idx + 1)
+    HoleDef(
+        digit = d,
+        letters = LETTERS[idx],
+        angleDeg = angle,
+        maxPullDeg = (STOP_DEG - angle).coerceAtLeast(52f),
+        pulses = idx + 1
+    )
 }
 
 /**
- * Pin-to-pin Compose rotary dial matching the black glassmorphism web preview:
- * smoked glass outer bezel, obsidian enamel number plate with ivory engraved serif
- * digits & exchange letters, brushed-brass rotating wheel, glossy black Bakelite
- * center cap, and curved brass finger stop claw.
+ * Pin-to-pin Compose rotary dial matching the black glassmorphism theme:
+ * centered brushed-brass finger wheel enveloping all 10 finger holes cleanly,
+ * obsidian enamel number plate with engraved ivory serif digits & letters,
+ * glossy black Bakelite center dome, and curved brass finger stop claw.
+ *
+ * Commits every dialed digit immediately on release (before spring return finishes)
+ * so fast 10-digit dialing never drops digits.
  */
 @Composable
 fun MechanicalRotaryDial(
@@ -56,21 +67,32 @@ fun MechanicalRotaryDial(
 ) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val currentOnDigit by rememberUpdatedState(onDigitDialed)
+    val currentSoundEngine by rememberUpdatedState(soundEngine)
+
     val rotation = remember { Animatable(0f) }
     var activeHole by remember { mutableStateOf<HoleDef?>(null) }
+    var lastDialedDigit by remember { mutableStateOf<String?>(null) }
+    var returnJob by remember { mutableStateOf<Job?>(null) }
     var lastAngle by remember { mutableFloatStateOf(0f) }
+    var pulledDeg by remember { mutableFloatStateOf(0f) }
     var lastClickStep by remember { mutableIntStateOf(0) }
+    var hitStopOnce by remember { mutableStateOf(false) }
 
     Canvas(
         modifier = modifier.pointerInput(dialSpeed) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val minDim = minOf(size.width, size.height).toFloat()
-            val holeRingRadius = minDim * 0.34f
+            val holeRingRadius = minDim * 0.345f
             val holeRadius = minDim * 0.088f
 
             detectDragGestures(
                 onDragStart = { start ->
-                    activeHole = HOLES.minByOrNull { h ->
+                    // Cancel any lingering visual return so the next digit starts cleanly
+                    returnJob?.cancel()
+                    scope.launch { rotation.snapTo(0f) }
+
+                    val picked = HOLES.minByOrNull { h ->
                         val rad = Math.toRadians(h.angleDeg.toDouble())
                         val hx = center.x + holeRingRadius * cos(rad).toFloat()
                         val hy = center.y + holeRingRadius * sin(rad).toFloat()
@@ -79,14 +101,17 @@ fun MechanicalRotaryDial(
                         val rad = Math.toRadians(h.angleDeg.toDouble())
                         val hx = center.x + holeRingRadius * cos(rad).toFloat()
                         val hy = center.y + holeRingRadius * sin(rad).toFloat()
-                        hypot(start.x - hx, start.y - hy) <= holeRadius * 1.45f
+                        hypot(start.x - hx, start.y - hy) <= holeRadius * 1.6f
                     }
+                    activeHole = picked
+                    pulledDeg = 0f
+                    lastClickStep = 0
+                    hitStopOnce = false
                     lastAngle = Math.toDegrees(
                         atan2((start.y - center.y).toDouble(), (start.x - center.x).toDouble())
                     ).toFloat()
-                    lastClickStep = 0
-                    if (activeHole != null) {
-                        soundEngine?.playWindClick()
+                    if (picked != null) {
+                        currentSoundEngine?.playWindClick()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                 },
@@ -105,34 +130,51 @@ fun MechanicalRotaryDial(
                         if (delta < -180f) delta += 360f
                         lastAngle = currentAngle
 
-                        val next = (rotation.value + delta).coerceIn(0f, hole.maxPullDeg)
+                        val next = (pulledDeg + delta).coerceIn(0f, hole.maxPullDeg)
+                        pulledDeg = next
                         scope.launch { rotation.snapTo(next) }
+
                         val step = (next / 24f).toInt()
                         if (step > lastClickStep) {
                             lastClickStep = step
-                            soundEngine?.playWindClick()
+                            currentSoundEngine?.playWindClick()
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        if (next >= hole.maxPullDeg - 1.5f && rotation.value < hole.maxPullDeg - 1.5f) {
-                            soundEngine?.playStopHit()
+                        if (!hitStopOnce && next >= hole.maxPullDeg - 2f) {
+                            hitStopOnce = true
+                            currentSoundEngine?.playStopHit()
                         }
                     }
                 },
                 onDragEnd = {
                     val hole = activeHole
                     if (hole != null) {
-                        val pulled = rotation.value
-                        val commit = pulled >= hole.maxPullDeg * 0.72f
-                        val returnMs = ((pulled / (285f * dialSpeed.coerceIn(0.6f, 1.5f))) * 1000f)
-                            .toInt().coerceAtLeast(190)
+                        val pulled = pulledDeg
+                        val digitToCommit = hole.digit
+                        val pulses = hole.pulses
+                        val commit = pulled >= hole.maxPullDeg * 0.48f
+                        val returnMs = ((pulled / (310f * dialSpeed.coerceIn(0.6f, 1.5f))) * 1000f)
+                            .toInt().coerceIn(170, 680)
 
-                        scope.launch {
-                            val pulseDelay = (returnMs / hole.pulses.coerceAtLeast(1)).toLong()
+                        // Clear active selection immediately and commit digit RIGHT AWAY
+                        // so rapid 10-digit dialing never loses digits to spring-return overlap
+                        activeHole = null
+                        pulledDeg = 0f
+
+                        if (commit) {
+                            lastDialedDigit = digitToCommit
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnDigit(digitToCommit)
+                        }
+
+                        returnJob?.cancel()
+                        returnJob = scope.launch {
                             if (commit) {
+                                val pulseDelay = (returnMs / pulses.coerceAtLeast(1)).toLong().coerceAtLeast(28L)
                                 launch {
-                                    repeat(hole.pulses) {
-                                        kotlinx.coroutines.delay(pulseDelay)
-                                        soundEngine?.playReturnPulse()
+                                    repeat(pulses) {
+                                        delay(pulseDelay)
+                                        currentSoundEngine?.playReturnPulse()
                                     }
                                 }
                             }
@@ -140,83 +182,104 @@ fun MechanicalRotaryDial(
                                 0f,
                                 animationSpec = tween(returnMs, easing = FastOutSlowInEasing)
                             )
-                            soundEngine?.playHomeClunk()
-                            if (commit) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onDigitDialed(hole.digit)
-                            }
-                            activeHole = null
+                            currentSoundEngine?.playHomeClunk()
                         }
+                    }
+                },
+                onDragCancel = {
+                    activeHole = null
+                    pulledDeg = 0f
+                    returnJob?.cancel()
+                    returnJob = scope.launch {
+                        rotation.animateTo(0f, animationSpec = tween(220, easing = FastOutSlowInEasing))
                     }
                 }
             )
         }
     ) {
         val radius = size.minDimension / 2f
-        val holeRingR = radius * 0.675f
-        val holeR = radius * 0.14f
+        val holeRingR = radius * 0.69f
+        val holeR = radius * 0.128f
 
-        // Frosted smoked outer rim
+        // Outer smoked glass chassis ring & dark obsidian well
         drawCircle(
-            color = Color(0x22FFFFFF),
-            radius = radius,
-            style = Stroke(width = 3f)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFF1F1F26), Color(0xFF0A0A0D))),
+            brush = Brush.radialGradient(listOf(Color(0xFF202028), Color(0xFF0A0A0D))),
             radius = radius * 0.96f
         )
+        drawCircle(
+            color = Color(0x30FFFFFF),
+            radius = radius * 0.96f,
+            style = Stroke(width = 2.5f)
+        )
 
-        // Engraved ivory digits & vintage exchange letters on obsidian enamel plate
-        val digitPaint = Paint().apply {
-            isAntiAlias = true
-            color = android.graphics.Color.parseColor("#F4F4F6")
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            textSize = radius * 0.165f
-        }
-        val letterPaint = Paint().apply {
-            isAntiAlias = true
-            color = android.graphics.Color.parseColor("#B8B8C2")
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-            textSize = radius * 0.048f
-        }
-
-        // Rotating brushed-brass finger wheel ring
+        // Centered brushed-brass rotating finger wheel ring (cleanly envelopes [0.52r .. 0.88r])
         rotate(degrees = rotation.value) {
+            // Subtle shadow under wheel
+            drawCircle(
+                color = Color(0x88000000),
+                radius = radius * 0.70f,
+                style = Stroke(width = radius * 0.38f)
+            )
             drawCircle(
                 brush = Brush.sweepGradient(
                     listOf(
-                        Color(0xFF8C6626),
-                        Color(0xFFE7C87D),
-                        Color(0xFF9F742C),
-                        Color(0xFFF3DCA0),
+                        Color(0xFF8A6525),
+                        Color(0xFFE9CB82),
+                        Color(0xFF9C722B),
+                        Color(0xFFF6DF9F),
                         Color(0xFF6B4A18),
-                        Color(0xFFD8AF5E),
-                        Color(0xFF8C6626)
+                        Color(0xFFD9B05F),
+                        Color(0xFF8A6525)
                     )
                 ),
-                radius = radius * 0.88f,
-                style = Stroke(width = radius * 0.44f)
+                radius = radius * 0.70f,
+                style = Stroke(width = radius * 0.36f)
             )
+            // Outer & inner machined brass bevels
+            drawCircle(
+                color = Color(0x99F8E2A8),
+                radius = radius * 0.88f,
+                style = Stroke(width = 2.4f)
+            )
+            drawCircle(
+                color = Color(0x803C2A0E),
+                radius = radius * 0.52f,
+                style = Stroke(width = 3f)
+            )
+
+            // Ten finger holes centered squarely inside the brass ring
             HOLES.forEach { hole ->
                 val rad = Math.toRadians(hole.angleDeg.toDouble())
                 val pos = Offset(
                     center.x + holeRingR * cos(rad).toFloat(),
                     center.y + holeRingR * sin(rad).toFloat()
                 )
-                drawCircle(color = Color(0xFF0D0D11), radius = holeR, center = pos)
+                drawCircle(color = Color(0xFF0A0A0E), radius = holeR, center = pos)
                 drawCircle(
-                    color = Color(0x88F5DB9C),
+                    color = Color(0x99F5DB9C),
                     radius = holeR,
                     center = pos,
-                    style = Stroke(width = 2.6f)
+                    style = Stroke(width = 2.2f)
                 )
             }
         }
 
-        // Stationary digits visible cleanly inside each resting hole
+        // Engraved stationary digits & exchange letters centered inside each resting hole
+        val digitPaint = Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.parseColor("#F4F4F6")
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textSize = radius * 0.148f
+        }
+        val letterPaint = Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.parseColor("#B8B8C2")
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            textSize = radius * 0.044f
+        }
+
         HOLES.forEach { hole ->
             val rad = Math.toRadians(hole.angleDeg.toDouble())
             val pos = Offset(
@@ -239,14 +302,19 @@ fun MechanicalRotaryDial(
             }
         }
 
-        // Stationary center brass collar + glossy Black Bakelite cap
+        // Stationary center brass collar + glossy Black Bakelite dome cap
         drawCircle(
             brush = Brush.linearGradient(listOf(Color(0xFFF2D692), Color(0xFF704D18))),
-            radius = radius * 0.43f
+            radius = radius * 0.44f
         )
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFF282830), Color(0xFF070709))),
-            radius = radius * 0.38f
+            brush = Brush.radialGradient(listOf(Color(0xFF282832), Color(0xFF070709))),
+            radius = radius * 0.39f
+        )
+        drawCircle(
+            color = Color(0x22FFFFFF),
+            radius = radius * 0.39f,
+            style = Stroke(width = 1.6f)
         )
 
         val titlePaint = Paint().apply {
@@ -254,37 +322,39 @@ fun MechanicalRotaryDial(
             color = android.graphics.Color.parseColor("#F4E4BC")
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            textSize = radius * 0.11f
+            textSize = radius * 0.105f
         }
         val subPaint = Paint().apply {
             isAntiAlias = true
             color = android.graphics.Color.parseColor("#B4B4BE")
             textAlign = Paint.Align.CENTER
             typeface = Typeface.MONOSPACE
-            textSize = radius * 0.048f
+            textSize = radius * 0.046f
         }
         drawContext.canvas.nativeCanvas.drawText("+91 · INDIA", center.x, center.y - radius * 0.09f, subPaint)
-        drawContext.canvas.nativeCanvas.drawText("Rotary dail", center.x, center.y + radius * 0.045f, titlePaint)
+        drawContext.canvas.nativeCanvas.drawText("Rotary dail", center.x, center.y + radius * 0.04f, titlePaint)
         drawContext.canvas.nativeCanvas.drawText(
-            activeHole?.let { "DIAL · ${it.digit}" } ?: carrierLabel.uppercase(),
+            activeHole?.let { "DIAL · ${it.digit}" }
+                ?: lastDialedDigit?.let { "ENTERED · $it" }
+                ?: carrierLabel.uppercase(),
             center.x,
-            center.y + radius * 0.16f,
+            center.y + radius * 0.155f,
             subPaint
         )
 
-        // Curved brass finger stop claw at 4 o'clock
+        // Curved brass finger stop claw cleanly anchored at 4 o'clock outer rim
         val sRad = Math.toRadians((STOP_DEG + 4f).toDouble())
         val outerP = Offset(
-            center.x + radius * 0.92f * cos(sRad).toFloat(),
-            center.y + radius * 0.92f * sin(sRad).toFloat()
+            center.x + radius * 0.90f * cos(sRad).toFloat(),
+            center.y + radius * 0.90f * sin(sRad).toFloat()
         )
         val tipP = Offset(
-            center.x + radius * 0.56f * cos(sRad + 0.12).toFloat(),
-            center.y + radius * 0.56f * sin(sRad + 0.12).toFloat()
+            center.x + radius * 0.56f * cos(sRad + 0.10).toFloat(),
+            center.y + radius * 0.56f * sin(sRad + 0.10).toFloat()
         )
         val baseP = Offset(
-            center.x + radius * 0.92f * cos(sRad + 0.24).toFloat(),
-            center.y + radius * 0.92f * sin(sRad + 0.24).toFloat()
+            center.x + radius * 0.90f * cos(sRad + 0.22).toFloat(),
+            center.y + radius * 0.90f * sin(sRad + 0.22).toFloat()
         )
         val claw = Path().apply {
             moveTo(outerP.x, outerP.y)
@@ -295,6 +365,11 @@ fun MechanicalRotaryDial(
         drawPath(
             path = claw,
             brush = Brush.linearGradient(listOf(Color(0xFFF6E0A8), Color(0xFF7D561B)))
+        )
+        drawPath(
+            path = claw,
+            color = Color(0x993E280B),
+            style = Stroke(width = 1.6f)
         )
     }
 }

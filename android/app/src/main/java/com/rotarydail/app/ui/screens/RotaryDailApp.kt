@@ -4,10 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.telecom.Call
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -134,8 +141,10 @@ fun RotaryDailApp(
     var blockedKeys by remember { mutableStateOf(repos.getBlocked()) }
     var simAccounts by remember { mutableStateOf(emptyList<SimAccountInfo>()) }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
+    var previewCall by remember { mutableStateOf<ActiveCallUiState?>(null) }
 
     val activeCall by RotaryInCallService.callState.collectAsState()
+    val shownCall = activeCall ?: previewCall
 
     fun syncSoundEngine(state: IndiaRulesState) {
         soundEngine.muted = state.muteEffects
@@ -222,7 +231,8 @@ fun RotaryDailApp(
                 when (tab) {
                     AppTab.DIAL -> DialTab(
                         dialed = dialed,
-                        activeCarrier = activeCarrier,
+                        activeCarrier = if (rules.askSimEveryCall && simAccounts.size > 1) "Ask SIM" else "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
+                        carrierShort = activeCarrier,
                         dndEnabled = rules.dndEnabled,
                         dialSpeed = rules.dialSpeed,
                         matchedName = remember(dialed, contacts) {
@@ -234,7 +244,7 @@ fun RotaryDailApp(
                         },
                         soundEngine = soundEngine,
                         onOpenMenu = { menuOpen = true },
-                        onDigit = { d -> if (dialed.length < 12) dialed += d },
+                        onDigit = { d -> if (dialed.length < 15) dialed += d },
                         onClear = { dialed = "" },
                         onDelete = { if (dialed.isNotEmpty()) dialed = dialed.dropLast(1) },
                         onCall = { startDial(dialed) },
@@ -317,47 +327,107 @@ fun RotaryDailApp(
             ) {
                 OverflowControlsSheet(
                     rules = rules,
+                    simAccounts = simAccounts,
                     allowlistCount = allowlistKeys.size,
                     blockedCount = blockedKeys.size,
                     soundEngine = soundEngine,
                     onUpdateRules = { updateRules(it) },
                     onRequestRoleDialer = onRequestRoleDialer,
+                    onPreviewOutgoing = {
+                        menuOpen = false
+                        val sampleNum = dialed.ifBlank { "9820144510" }
+                        previewCall = ActiveCallUiState(
+                            phoneNumber = sampleNum,
+                            state = Call.STATE_DIALING,
+                            simLabel = "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
+                            isPreview = true
+                        )
+                    },
+                    onPreviewIncoming = {
+                        menuOpen = false
+                        val sampleNum = contacts.firstOrNull()?.phone ?: "9820144510"
+                        previewCall = ActiveCallUiState(
+                            phoneNumber = sampleNum,
+                            state = Call.STATE_RINGING,
+                            simLabel = "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
+                            isPreview = true
+                        )
+                    },
                     onClose = { menuOpen = false }
                 )
             }
         }
 
-        // Real Live In-Call Overlay from RotaryInCallService
-        activeCall?.let { call ->
+        // Real Live In-Call Overlay (or Preview Call Screen)
+        shownCall?.let { call ->
+            val callerName = remember(call.phoneNumber, contacts) {
+                val k = IndiaFormat.normalize10(call.phoneNumber)
+                contacts.firstOrNull { IndiaFormat.normalize10(it.phone) == k }?.name
+            }
+            val displaySim = call.simLabel.ifBlank { "SIM ${rules.defaultSimSlot + 1} · $activeCarrier" }
             InCallOverlay(
                 call = call,
+                callerName = callerName,
+                simBadge = displaySim,
                 allowlistKeys = allowlistKeys,
                 soundEngine = soundEngine,
                 onAnswer = {
                     soundEngine.playReceiverPickup()
-                    RotaryInCallService.activeInstance?.answer()
+                    if (call.isPreview) {
+                        previewCall = call.copy(
+                            state = Call.STATE_ACTIVE,
+                            connectedTimeMs = System.currentTimeMillis()
+                        )
+                    } else {
+                        RotaryInCallService.activeInstance?.answer()
+                    }
                 },
                 onEnd = {
                     soundEngine.playReceiverHangup()
-                    RotaryInCallService.activeInstance?.disconnect()
+                    if (call.isPreview) {
+                        previewCall = null
+                    } else {
+                        RotaryInCallService.activeInstance?.disconnect()
+                    }
                 },
                 onDeclineWithSms = { msg ->
                     onSendQuickSms(call.phoneNumber, msg)
                     soundEngine.playReceiverHangup()
-                    RotaryInCallService.activeInstance?.disconnect()
+                    if (call.isPreview) {
+                        previewCall = null
+                    } else {
+                        RotaryInCallService.activeInstance?.disconnect()
+                    }
                 },
                 onToggleMute = {
-                    RotaryInCallService.activeInstance?.toggleMute(!call.isMuted)
+                    if (call.isPreview) {
+                        previewCall = call.copy(isMuted = !call.isMuted)
+                    } else {
+                        RotaryInCallService.activeInstance?.toggleMute(!call.isMuted)
+                    }
                 },
                 onToggleSpeaker = {
-                    RotaryInCallService.activeInstance?.toggleSpeaker(!call.isSpeakerOn)
+                    if (call.isPreview) {
+                        previewCall = call.copy(isSpeakerOn = !call.isSpeakerOn)
+                    } else {
+                        RotaryInCallService.activeInstance?.toggleSpeaker(!call.isSpeakerOn)
+                    }
                 },
                 onToggleHold = {
-                    RotaryInCallService.activeInstance?.toggleHold()
+                    if (call.isPreview) {
+                        previewCall = call.copy(
+                            isOnHold = !call.isOnHold,
+                            state = if (!call.isOnHold) Call.STATE_HOLDING else Call.STATE_ACTIVE
+                        )
+                    } else {
+                        RotaryInCallService.activeInstance?.toggleHold()
+                    }
                 },
                 onSendDtmf = { digit ->
                     soundEngine.playDtmf(digit)
-                    RotaryInCallService.activeInstance?.sendDtmf(digit)
+                    if (!call.isPreview) {
+                        RotaryInCallService.activeInstance?.sendDtmf(digit)
+                    }
                 }
             )
         }
@@ -368,6 +438,7 @@ fun RotaryDailApp(
 private fun DialTab(
     dialed: String,
     activeCarrier: String,
+    carrierShort: String,
     dndEnabled: Boolean,
     dialSpeed: Float,
     matchedName: String?,
@@ -381,6 +452,17 @@ private fun DialTab(
 ) {
     val emergencyLabel = IndiaFormat.emergencyNumbers.firstOrNull { it.first == dialed }?.second
     val isSpam = dialed.isNotEmpty() && IndiaFormat.isTraiSpam(dialed)
+    val displayStr = if (dialed.isEmpty()) "+91" else IndiaFormat.formatIndianPhone(dialed)
+    val numberFontSize = when {
+        displayStr.length <= 10 -> 31.sp
+        displayStr.length <= 15 -> 26.sp
+        displayStr.length <= 18 -> 22.sp
+        else -> 19.sp
+    }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(displayStr) {
+        scrollState.animateScrollTo(scrollState.maxValue)
+    }
 
     Column(
         modifier = Modifier
@@ -389,7 +471,7 @@ private fun DialTab(
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Minimal Header: +91 · Carrier  |  3-dot button (⋮)
+        // Minimal Header: +91 · SIM Carrier  |  3-dot button (⋮)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -414,7 +496,7 @@ private fun DialTab(
             }
         }
 
-        // Frosted Black Glass +91 Number Plate + Emergency Strip
+        // Frosted Black Glass +91 Number Plate + Emergency Strip (full 10+ digits always visible)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
@@ -422,15 +504,16 @@ private fun DialTab(
                     .clip(RoundedCornerShape(22.dp))
                     .background(Brush.verticalGradient(listOf(PlateBgTop, PlateBgBottom)))
                     .border(1.dp, GlassBorderBright, RoundedCornerShape(22.dp))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = when {
                             matchedName != null -> matchedName
                             emergencyLabel != null -> emergencyLabel
                             isSpam -> "TRAI 140/160 Telemarketer Prefix"
+                            dialed.isNotEmpty() -> "India (+91) · ${dialed.length} digits"
                             else -> "India (+91)"
                         },
                         color = if (isSpam) DangerRed else InkMuted,
@@ -439,16 +522,23 @@ private fun DialTab(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (dialed.isEmpty()) "+91" else IndiaFormat.formatIndianPhone(dialed),
-                        color = InkWhite,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 33.sp,
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(scrollState),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = displayStr,
+                            color = InkWhite,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = numberFontSize,
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 
@@ -482,8 +572,8 @@ private fun DialTab(
 
         // Authentic Brushed-Brass & Black Bakelite Mechanical Rotary Dial
         MechanicalRotaryDial(
-            modifier = Modifier.size(308.dp),
-            carrierLabel = activeCarrier,
+            modifier = Modifier.size(312.dp),
+            carrierLabel = carrierShort,
             dialSpeed = dialSpeed,
             soundEngine = soundEngine,
             onDigitDialed = onDigit
@@ -988,11 +1078,14 @@ private fun NavItem(
 @Composable
 private fun OverflowControlsSheet(
     rules: IndiaRulesState,
+    simAccounts: List<SimAccountInfo>,
     allowlistCount: Int,
     blockedCount: Int,
     soundEngine: RotarySoundEngine,
     onUpdateRules: (IndiaRulesState) -> Unit,
     onRequestRoleDialer: () -> Unit,
+    onPreviewOutgoing: () -> Unit,
+    onPreviewIncoming: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1001,8 +1094,9 @@ private fun OverflowControlsSheet(
     var repoInput by remember { mutableStateOf(rules.githubRepo) }
     var updateStatus by remember { mutableStateOf("") }
     var latestRelease by remember { mutableStateOf<ReleaseMetadata?>(null) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
-    var downloading by remember { mutableStateOf(false) }
+
+    val sim1Name = simAccounts.getOrNull(0)?.label?.takeIf { it.isNotBlank() } ?: rules.sim1Carrier
+    val sim2Name = simAccounts.getOrNull(1)?.label?.takeIf { it.isNotBlank() } ?: rules.sim2Carrier
 
     Column(
         modifier = Modifier
@@ -1026,16 +1120,22 @@ private fun OverflowControlsSheet(
             }
         }
 
-        // Default Dialer Role Card
+        // Default Dialer Role Card + Call UI Preview
         GlassCard {
             Text("Default Phone App", color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("Set Rotary dail as your Android default calling app for real SIM calls and screening.", color = InkMuted, fontSize = 12.sp)
-            Button(
-                onClick = onRequestRoleDialer,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Set Default Dialer", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("Set Rotary dail as your Android default calling app so real Outgoing & Incoming calls use this theme.", color = InkMuted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onRequestRoleDialer,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Set Default Dialer", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChipBtn("Test Outgoing UI", false, onPreviewOutgoing)
+                FilterChipBtn("Test Incoming UI", false, onPreviewIncoming)
             }
         }
 
@@ -1067,16 +1167,27 @@ private fun OverflowControlsSheet(
             }
         }
 
-        // Dual-SIM Carriers
+        // Dual-SIM Default Calling Selection + Carrier Labels
         GlassCard {
-            Text("Dual-SIM Carriers", color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            Text("SIM 1 Carrier", color = InkMuted, fontSize = 11.sp)
-            CarrierSelectorRow(rules.sim1Carrier) { onUpdateRules(rules.copy(sim1Carrier = it)) }
-            Text("SIM 2 Carrier", color = InkMuted, fontSize = 11.sp)
-            CarrierSelectorRow(rules.sim2Carrier) { onUpdateRules(rules.copy(sim2Carrier = it)) }
-            RuleSwitchRow("Ask SIM on every call", "Show carrier chooser before dialing", rules.askSimEveryCall) {
-                onUpdateRules(rules.copy(askSimEveryCall = it))
+            Text("Default SIM for Calls", color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Text("Choose which SIM places your calls or ask every time.", color = InkMuted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChipBtn("SIM 1 · $sim1Name", !rules.askSimEveryCall && rules.defaultSimSlot == 0) {
+                    onUpdateRules(rules.copy(defaultSimSlot = 0, askSimEveryCall = false))
+                }
+                FilterChipBtn("SIM 2 · $sim2Name", !rules.askSimEveryCall && rules.defaultSimSlot == 1) {
+                    onUpdateRules(rules.copy(defaultSimSlot = 1, askSimEveryCall = false))
+                }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChipBtn("Ask every call", rules.askSimEveryCall) {
+                    onUpdateRules(rules.copy(askSimEveryCall = true))
+                }
+            }
+            Text("SIM 1 Carrier Label", color = InkMuted, fontSize = 11.sp)
+            CarrierSelectorRow(rules.sim1Carrier) { onUpdateRules(rules.copy(sim1Carrier = it)) }
+            Text("SIM 2 Carrier Label", color = InkMuted, fontSize = 11.sp)
+            CarrierSelectorRow(rules.sim2Carrier) { onUpdateRules(rules.copy(sim2Carrier = it)) }
         }
 
         // Rotary Sound & Feel
@@ -1182,7 +1293,7 @@ private fun OverflowControlsSheet(
                     Text("Check GitHub", fontSize = 12.sp)
                 }
 
-                if (latestRelease != null && !downloading) {
+                if (latestRelease != null) {
                     Button(
                         onClick = {
                             val rel = latestRelease
@@ -1205,14 +1316,6 @@ private fun OverflowControlsSheet(
                     }
                 }
             }
-            if (downloading) {
-                LinearProgressIndicator(
-                    progress = { downloadProgress },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
-                    color = Color.White,
-                    trackColor = GlassSurface
-                )
-            }
             if (updateStatus.isNotEmpty()) {
                 Text(updateStatus, color = InkBrass, fontSize = 12.sp)
             }
@@ -1223,6 +1326,8 @@ private fun OverflowControlsSheet(
 @Composable
 private fun InCallOverlay(
     call: ActiveCallUiState,
+    callerName: String?,
+    simBadge: String,
     allowlistKeys: Set<String>,
     soundEngine: RotarySoundEngine,
     onAnswer: () -> Unit,
@@ -1243,6 +1348,41 @@ private fun InCallOverlay(
     val isActive = call.state == Call.STATE_ACTIVE || call.state == Call.STATE_HOLDING
     val isAllowed = allowlistKeys.contains(IndiaFormat.normalize10(call.phoneNumber))
     val isSpam = IndiaFormat.isTraiSpam(call.phoneNumber)
+    val isEmergency = IndiaFormat.isEmergency(call.phoneNumber)
+    val formattedPhone = IndiaFormat.formatIndianPhone(call.phoneNumber)
+
+    val initials = (callerName ?: "")
+        .split(" ")
+        .mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }
+        .take(2)
+        .joinToString("")
+        .ifBlank { "+91" }
+
+    val statusText = when (call.state) {
+        Call.STATE_RINGING -> "Incoming Call"
+        Call.STATE_CONNECTING -> "Connecting…"
+        Call.STATE_DIALING -> "Calling…"
+        Call.STATE_HOLDING -> "On Hold"
+        Call.STATE_DISCONNECTED -> "Call Ended"
+        Call.STATE_ACTIVE -> IndiaFormat.formatDuration(elapsedSec)
+        else -> if (call.isOnHold) "On Hold" else "Calling…"
+    }
+
+    val pulseTransition = rememberInfiniteTransition(label = "call_pulse")
+    val pulseRadius by pulseTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+    val ringColor = when {
+        isSpam -> DangerRed
+        isIncoming -> AllowEmerald
+        else -> InkBrass
+    }
 
     LaunchedEffect(call.state, call.connectedTimeMs) {
         while (call.state == Call.STATE_ACTIVE && call.connectedTimeMs > 0L) {
@@ -1254,63 +1394,133 @@ private fun InCallOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF14141A), ObsidianBg)))
-            .padding(22.dp)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF1D1D26), Color(0xFF0B0B10), ObsidianBg),
+                    radius = 1200f
+                )
+            )
+            .padding(horizontal = 22.dp, vertical = 20.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Caller Plate
+            // Top SIM Badge + Status
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.verticalGradient(listOf(PlateBgTop, PlateBgBottom)))
-                    .border(1.dp, GlassBorderBright, RoundedCornerShape(24.dp))
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = when {
-                        isIncoming -> "Incoming Call"
-                        call.isOnHold -> "On Hold"
-                        isActive -> IndiaFormat.formatDuration(elapsedSec)
-                        else -> "Calling…"
-                    },
-                    color = InkMuted,
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = IndiaFormat.formatIndianPhone(call.phoneNumber),
-                    color = InkWhite,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 30.sp,
-                    textAlign = TextAlign.Center
-                )
-                if (isAllowed) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = AllowEmerald, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Allowlist Caller", color = AllowEmerald, fontSize = 12.sp)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = GlassSurface,
+                    border = BorderStroke(1.dp, GlassBorder)
+                ) {
+                    Text(
+                        text = if (call.isPreview) "$simBadge · PREVIEW" else simBadge.uppercase(),
+                        color = InkBrass,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                // Pulsing Brushed-Brass Bakelite Caller Emblem
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(134.dp)) {
+                    if (!isActive || isIncoming) {
+                        Box(
+                            modifier = Modifier
+                                .size((102 * pulseRadius).dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, ringColor.copy(alpha = 0.42f), CircleShape)
+                                .background(ringColor.copy(alpha = 0.06f))
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFF282832), Color(0xFF070709))))
+                            .border(2.2.dp, ringColor.copy(alpha = 0.78f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials,
+                            color = InkBrass,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (initials.length > 2) 22.sp else 30.sp
+                        )
                     }
                 }
-                if (isSpam) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerRed, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Possible Spam (+91 140/160)", color = DangerRed, fontSize = 12.sp)
+
+                Spacer(Modifier.height(14.dp))
+
+                // Frosted Obsidian Caller Plate
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Brush.verticalGradient(listOf(PlateBgTop, PlateBgBottom)))
+                        .border(1.dp, GlassBorderBright, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = statusText,
+                        color = if (isActive) AllowEmerald else InkMuted,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = callerName ?: formattedPhone,
+                        color = InkWhite,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (callerName != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = formattedPhone,
+                            color = InkMuted,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp
+                        )
+                    }
+                    if (isAllowed) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = AllowEmerald, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Allowlist Caller", color = AllowEmerald, fontSize = 12.sp)
+                        }
+                    }
+                    if (isSpam) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerRed, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Possible Spam (+91 140/160)", color = DangerRed, fontSize = 12.sp)
+                        }
+                    }
+                    if (isEmergency) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Emergency Service", color = DangerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            // Center Dynamic Panel (SMS templates, DTMF keypad, or call controls)
+            // Center Dynamic Panel (SMS templates, DTMF keypad, or 2x2 Outgoing/Active Glass Controls)
             when {
                 isIncoming && smsOpen -> {
                     GlassCard {
@@ -1337,12 +1547,12 @@ private fun InCallOverlay(
                     }
                 }
 
-                isActive && dtmfOpen -> {
+                dtmfOpen -> {
                     val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
                     GlassCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(dtmfDigits.ifEmpty { "DTMF" }, color = InkWhite, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                            Text("Hide", color = InkBrass, fontSize = 12.sp, modifier = Modifier.clickable { dtmfOpen = false })
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(dtmfDigits.ifEmpty { "DTMF KEYPAD" }, color = InkBrass, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                            Text("Hide", color = InkWhite, fontSize = 12.sp, modifier = Modifier.clickable { dtmfOpen = false })
                         }
                         keys.chunked(3).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1352,10 +1562,10 @@ private fun InCallOverlay(
                                             dtmfDigits = (dtmfDigits + k).takeLast(14)
                                             onSendDtmf(k.first())
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = GlassSurfaceStrong,
                                         border = BorderStroke(1.dp, GlassBorder),
-                                        modifier = Modifier.weight(1f).height(52.dp)
+                                        modifier = Modifier.weight(1f).height(50.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(k, color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 24.sp)
@@ -1368,20 +1578,28 @@ private fun InCallOverlay(
                 }
 
                 !isIncoming -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CallControlTile(if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic, if (call.isMuted) "Muted" else "Mute", call.isMuted, Modifier.weight(1f), onToggleMute)
-                        CallControlTile(Icons.Filled.VolumeUp, "Speaker", call.isSpeakerOn, Modifier.weight(1f), onToggleSpeaker)
-                        CallControlTile(if (call.isOnHold) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (call.isOnHold) "Resume" else "Hold", call.isOnHold, Modifier.weight(1f), onToggleHold)
-                        CallControlTile(Icons.Filled.Dialpad, "Keypad", dtmfOpen, Modifier.weight(1f)) {
-                            soundEngine.playWindClick()
-                            dtmfOpen = !dtmfOpen
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CallControlTile(if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic, if (call.isMuted) "Muted" else "Mute", call.isMuted, Modifier.weight(1f), onToggleMute)
+                            CallControlTile(Icons.Filled.VolumeUp, "Speaker", call.isSpeakerOn, Modifier.weight(1f), onToggleSpeaker)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CallControlTile(if (call.isOnHold) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (call.isOnHold) "Resume" else "Hold", call.isOnHold, Modifier.weight(1f), onToggleHold)
+                            CallControlTile(Icons.Filled.Dialpad, "Keypad", dtmfOpen, Modifier.weight(1f)) {
+                                soundEngine.playWindClick()
+                                dtmfOpen = !dtmfOpen
+                            }
                         }
                     }
                 }
             }
 
             // Bottom Answer / Decline / End Actions
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 if (isIncoming && !smsOpen) {
                     Surface(
                         onClick = { smsOpen = true },
@@ -1397,35 +1615,43 @@ private fun InCallOverlay(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (isIncoming) {
-                        Box(
-                            modifier = Modifier
-                                .size(70.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(CrimsonTop, CrimsonBottom)))
-                                .border(1.5.dp, Color(0x55F08080), CircleShape)
-                                .clickable(onClick = onEnd),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.CallEnd, contentDescription = "Decline", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.verticalGradient(listOf(CrimsonTop, CrimsonBottom)))
+                                    .border(1.5.dp, Color(0x55F08080), CircleShape)
+                                    .clickable(onClick = onEnd),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.CallEnd, contentDescription = "Decline", tint = Color.White, modifier = Modifier.size(28.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text("Decline", color = InkMuted, fontSize = 11.sp)
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(70.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(EmeraldTop, EmeraldBottom)))
-                                .border(1.5.dp, Color(0x558CF0C8), CircleShape)
-                                .clickable(onClick = onAnswer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Phone, contentDescription = "Answer", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.verticalGradient(listOf(EmeraldTop, EmeraldBottom)))
+                                    .border(1.5.dp, Color(0x668CF0C8), CircleShape)
+                                    .clickable(onClick = onAnswer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Phone, contentDescription = "Answer", tint = Color.White, modifier = Modifier.size(28.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text("Answer", color = AllowEmerald, fontSize = 11.sp)
                         }
                     } else {
                         Box(
                             modifier = Modifier
-                                .height(60.dp)
-                                .width(156.dp)
+                                .height(62.dp)
+                                .width(172.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(Brush.verticalGradient(listOf(CrimsonTop, CrimsonBottom)))
                                 .border(1.5.dp, Color(0x55F08080), RoundedCornerShape(999.dp))
