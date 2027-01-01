@@ -28,6 +28,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Restore cached release keystore (used only if secrets are not set)
+        id: keystore-cache
+        uses: actions/cache@v4
+        with:
+          path: android/.keystore-cache
+          key: rotarydail-release-keystore-v1
+
       - name: Build Signed Release Android APK
         working-directory: android
         env:
@@ -37,26 +44,38 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "Using repository release keystore secrets..."
+            echo "Using permanent repository release keystore secrets..."
             echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
             export KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
             export KEY_ALIAS="$KEY_ALIAS"
             export KEY_PASSWORD="$KEY_PASSWORD"
+          elif [ -f ".keystore-cache/release-keystore.jks" ] && [ -f ".keystore-cache/storepass.txt" ]; then
+            echo "Reusing cached persistent release keystore so updates install smoothly without conflicts..."
+            cp .keystore-cache/release-keystore.jks app/release-keystore.jks
+            SAVED_PASS=$(cat .keystore-cache/storepass.txt)
+            export KEYSTORE_PASSWORD="$SAVED_PASS"
+            export KEY_ALIAS="rotarydail"
+            export KEY_PASSWORD="$SAVED_PASS"
           else
-            echo "No keystore secrets found — generating a signed non-debuggable release keystore..."
-            rm -f app/release-keystore.jks
-            keytool -genkeypair -v \
-              -keystore app/release-keystore.jks \
+            echo "First run without secrets — generating a persistent cached release keystore..."
+            echo "TIP: Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD secrets for permanent never-expiring signing."
+            mkdir -p .keystore-cache
+            NEW_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair \
+              -keystore .keystore-cache/release-keystore.jks \
               -alias rotarydail \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass rotaryrelease \
-              -keypass rotaryrelease \
+              -storepass "$NEW_PASS" \
+              -keypass "$NEW_PASS" \
               -dname "CN=Rotary dail, OU=Mobile, O=RotaryDail, L=Mumbai, S=MH, C=IN"
-            export KEYSTORE_PASSWORD="rotaryrelease"
+            printf "%s" "$NEW_PASS" > .keystore-cache/storepass.txt
+            chmod 600 .keystore-cache/storepass.txt .keystore-cache/release-keystore.jks
+            cp .keystore-cache/release-keystore.jks app/release-keystore.jks
+            export KEYSTORE_PASSWORD="$NEW_PASS"
             export KEY_ALIAS="rotarydail"
-            export KEY_PASSWORD="rotaryrelease"
+            export KEY_PASSWORD="$NEW_PASS"
           fi
 
           gradle assembleRelease --no-daemon --stacktrace
@@ -69,7 +88,6 @@ jobs:
           OUT_APK="../release-out/Rotary-dail-v${VERSION}.apk"
           cp "$APK_SRC" "$OUT_APK"
 
-          # Verify APK signature (v1/v2/v3) before publishing
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose --print-certs "$OUT_APK"
@@ -91,5 +109,6 @@ jobs:
             Signed, non-debuggable Android APK for **Rotary dail** (`com.rotarydail.app`) with custom brushed-brass rotary app icon.
 
             Download `${{ env.APK_NAME }}` directly below and tap to install (no zip extraction required).
-            If Android shows an update conflict with an older debug build, uninstall the previous **Rotary dail** once and then install this version.
+            Future builds reuse the same signing key so updates install smoothly over this version.
+            *(If upgrading from an older build before `v2.0.4`, uninstall the old app once first.)*
           files: release-out/${{ env.APK_NAME }}
