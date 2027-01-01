@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -105,6 +106,8 @@ private val GlassBorderBright = Color(0x40FFFFFF)
 private val PlateBgTop = Color(0xE816161C)
 private val PlateBgBottom = Color(0xF50A0A0D)
 private val SheetBg = Color(0xFF0E0E13)
+private val OverlayCardBg = Color(0xFF14141B)
+private val OverlayRowBg = Color(0xFF21212B)
 private val InkWhite = Color(0xFFF4F4F6)
 private val InkMuted = Color(0xFFA8A8B3)
 private val InkBrass = Color(0xFFF0D594)
@@ -1095,8 +1098,8 @@ private fun OverflowControlsSheet(
     var updateStatus by remember { mutableStateOf("") }
     var latestRelease by remember { mutableStateOf<ReleaseMetadata?>(null) }
 
-    val sim1Name = simAccounts.getOrNull(0)?.label?.takeIf { it.isNotBlank() } ?: rules.sim1Carrier
-    val sim2Name = simAccounts.getOrNull(1)?.label?.takeIf { it.isNotBlank() } ?: rules.sim2Carrier
+    val sim1Name = formatSimCarrierName(0, simAccounts.getOrNull(0)?.label.orEmpty(), rules.sim1Carrier)
+    val sim2Name = formatSimCarrierName(1, simAccounts.getOrNull(1)?.label.orEmpty(), rules.sim2Carrier)
 
     Column(
         modifier = Modifier
@@ -1523,7 +1526,7 @@ private fun InCallOverlay(
             // Center Dynamic Panel (SMS templates, DTMF keypad, or 2x2 Outgoing/Active Glass Controls)
             when {
                 isIncoming && smsOpen -> {
-                    GlassCard {
+                    GlassCard(containerColor = OverlayCardBg, borderColor = GlassBorderBright) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChipBtn("English", smsLang == "EN") { smsLang = "EN" }
@@ -1549,7 +1552,7 @@ private fun InCallOverlay(
 
                 dtmfOpen -> {
                     val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
-                    GlassCard {
+                    GlassCard(containerColor = OverlayCardBg, borderColor = GlassBorderBright) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(dtmfDigits.ifEmpty { "DTMF KEYPAD" }, color = InkBrass, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
                             Text("Hide", color = InkWhite, fontSize = 12.sp, modifier = Modifier.clickable { dtmfOpen = false })
@@ -1683,48 +1686,179 @@ private fun DualSimDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xAA000000))
-            .clickable(onClick = onDismiss)
-            .padding(24.dp),
+            .background(Color(0xE0000000))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .padding(horizontal = 22.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
-        GlassCard(modifier = Modifier.fillMaxWidth().clickable(enabled = false) {}) {
-            Text("Choose SIM", color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            Text(IndiaFormat.formatIndianPhone(phone), color = InkMuted, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {},
+            containerColor = OverlayCardBg,
+            borderColor = GlassBorderBright
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "SELECT LINE",
+                    color = InkBrass,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    text = "Choose SIM",
+                    color = InkWhite,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = IndiaFormat.formatIndianPhone(phone),
+                    color = Color(0xFFD2D2DC),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
             simAccounts.forEachIndexed { idx, sim ->
-                val fallbackLabel = if (idx == 0) sim1Carrier else sim2Carrier
+                val fallbackCarrier = if (idx == 0) sim1Carrier else sim2Carrier
+                val carrierLabel = formatSimCarrierName(idx, sim.label, fallbackCarrier)
                 Surface(
                     onClick = { onPick(sim) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = GlassSurfaceStrong,
-                    border = BorderStroke(1.dp, GlassBorder),
+                    shape = RoundedCornerShape(16.dp),
+                    color = OverlayRowBg,
+                    border = BorderStroke(1.dp, Color(0x3DFFFFFF)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("SIM ${idx + 1} · ${sim.label.ifBlank { fallbackLabel }}", color = InkWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Cellular call via Android Telecom", color = InkMuted, fontSize = 11.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(OverlayCardBg)
+                                    .border(1.2.dp, InkBrass.copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    color = InkBrass,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "SIM ${idx + 1} · $carrierLabel",
+                                    color = InkWhite,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Tap to call on this SIM",
+                                    color = InkMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
-                        Icon(Icons.Filled.Phone, contentDescription = null, tint = AllowEmerald, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Brush.verticalGradient(listOf(EmeraldTop, EmeraldBottom)))
+                                .border(1.dp, Color(0x668CF0C8), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Phone,
+                                contentDescription = "Call with SIM ${idx + 1}",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
+                }
+            }
+
+            Surface(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF1A1A23),
+                border = BorderStroke(1.dp, GlassBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cancel",
+                        color = InkMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
     }
 }
 
+private fun formatSimCarrierName(slotIndex: Int, rawLabel: String, fallbackCarrier: String): String {
+    val cleaned = rawLabel.trim()
+    val genericLabels = setOf(
+        "sim ${slotIndex + 1}",
+        "sim${slotIndex + 1}",
+        "slot ${slotIndex + 1}",
+        "slot${slotIndex + 1}",
+        "card ${slotIndex + 1}",
+        "sub ${slotIndex + 1}",
+        "sim"
+    )
+    return if (cleaned.isEmpty() || genericLabels.contains(cleaned.lowercase(Locale.ROOT))) {
+        fallbackCarrier
+    } else {
+        cleaned
+    }
+}
+
 @Composable
-private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun GlassCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = GlassSurface,
+    borderColor: Color = GlassBorder,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(GlassSurface)
-            .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content

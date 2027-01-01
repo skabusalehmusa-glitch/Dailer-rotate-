@@ -49,6 +49,7 @@ jobs:
             export KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
             export KEY_ALIAS="$KEY_ALIAS"
             export KEY_PASSWORD="$KEY_PASSWORD"
+            echo "SIGNING_MODE=Permanent GitHub Secrets keystore" >> "$GITHUB_ENV"
           elif [ -f ".keystore-cache/release-keystore.jks" ] && [ -f ".keystore-cache/storepass.txt" ]; then
             echo "Reusing cached persistent release keystore so updates install smoothly without conflicts..."
             cp .keystore-cache/release-keystore.jks app/release-keystore.jks
@@ -56,6 +57,7 @@ jobs:
             export KEYSTORE_PASSWORD="$SAVED_PASS"
             export KEY_ALIAS="rotarydail"
             export KEY_PASSWORD="$SAVED_PASS"
+            echo "SIGNING_MODE=Persistent Actions Cache keystore (add secrets from android/SIGNING_SETUP.md so it never expires)" >> "$GITHUB_ENV"
           else
             echo "First run without secrets — generating a persistent cached release keystore..."
             echo "TIP: Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD secrets for permanent never-expiring signing."
@@ -76,6 +78,7 @@ jobs:
             export KEYSTORE_PASSWORD="$NEW_PASS"
             export KEY_ALIAS="rotarydail"
             export KEY_PASSWORD="$NEW_PASS"
+            echo "SIGNING_MODE=Newly generated Actions Cache keystore (add secrets from android/SIGNING_SETUP.md for permanent updates)" >> "$GITHUB_ENV"
           fi
 
           gradle assembleRelease --no-daemon --stacktrace
@@ -89,10 +92,14 @@ jobs:
           cp "$APK_SRC" "$OUT_APK"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          CERT_SHA256="unavailable"
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose --print-certs "$OUT_APK"
+            CERT_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$OUT_APK")
+            echo "$CERT_OUTPUT"
+            CERT_SHA256=$(echo "$CERT_OUTPUT" | grep -m1 "certificate SHA-256 digest:" | sed 's/.*digest: *//')
           fi
 
+          echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
           echo "APK_NAME=Rotary-dail-v${VERSION}.apk" >> "$GITHUB_ENV"
           echo "APP_VERSION=v${VERSION}" >> "$GITHUB_ENV"
           ls -lh ../release-out/
@@ -109,6 +116,9 @@ jobs:
             Signed, non-debuggable Android APK for **Rotary dail** (`com.rotarydail.app`) with custom brushed-brass rotary app icon.
 
             Download `${{ env.APK_NAME }}` directly below and tap to install (no zip extraction required).
-            Future builds reuse the same signing key so updates install smoothly over this version.
-            *(If upgrading from an older build before `v2.0.4`, uninstall the old app once first.)*
+            - **Signing:** ${{ env.SIGNING_MODE }}
+            - **Cert SHA-256:** `${{ env.CERT_SHA256 }}`
+
+            Releases with the exact same Cert SHA-256 update seamlessly **without deleting the old app**.
+            *(If upgrading from an older build signed with a different key, uninstall once first.)*
           files: release-out/${{ env.APK_NAME }}
