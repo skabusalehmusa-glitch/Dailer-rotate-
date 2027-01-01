@@ -4,11 +4,10 @@ import {
   APP_ID,
   APP_VERSION,
   BACKDROPS,
-  INDIAN_CARRIERS,
   RINGTONES,
 } from '../data/seed';
 import { rotaryAudio } from '../audio/rotaryAudio';
-import { AppSettings, BackdropId, Contact, IndianCarrier, RingtoneId } from '../types';
+import { AppSettings, BackdropId, Contact, RingtoneId } from '../types';
 
 interface OverflowMenuSheetProps {
   settings: AppSettings;
@@ -194,43 +193,48 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
             )}
           </section>
 
-          {/* Dual-SIM India Carrier Configuration */}
+          {/* Default SIM Selection (SIM 1 / SIM 2 only — no carrier names) */}
           <section className="glass-panel rounded-2xl p-4 space-y-3">
-            <h3 className="font-display text-xl font-bold text-[var(--ink-ivory)]">
-              Dual-SIM Carriers
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] text-[var(--ink-sand)] mb-1">SIM 1</label>
-                <select
-                  value={settings.rules.sim1Carrier}
-                  onChange={(e) => onUpdateRules({ sim1Carrier: e.target.value as IndianCarrier })}
-                  className="w-full rounded-lg border border-[var(--line-subtle)] bg-[#141418] px-3 py-2 text-sm text-[var(--ink-ivory)]"
-                >
-                  {INDIAN_CARRIERS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] text-[var(--ink-sand)] mb-1">SIM 2</label>
-                <select
-                  value={settings.rules.sim2Carrier}
-                  onChange={(e) => onUpdateRules({ sim2Carrier: e.target.value as IndianCarrier })}
-                  className="w-full rounded-lg border border-[var(--line-subtle)] bg-[#141418] px-3 py-2 text-sm text-[var(--ink-ivory)]"
-                >
-                  {INDIAN_CARRIERS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
+            <div>
+              <h3 className="font-display text-xl font-bold text-[var(--ink-ivory)]">
+                Default SIM for Calls
+              </h3>
+              <p className="text-[11px] text-[var(--ink-sand)]">
+                Choose SIM 1, SIM 2, or ask every time you call.
+              </p>
             </div>
-            <ToggleRow
-              label="Ask SIM on every call"
-              desc="Show carrier chooser before dialing"
-              checked={settings.rules.askSimEveryCall}
-              onToggle={() => onUpdateRules({ askSimEveryCall: !settings.rules.askSimEveryCall })}
-            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => onUpdateRules({ defaultSim: 'sim1', askSimEveryCall: false })}
+                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                  !settings.rules.askSimEveryCall && settings.rules.defaultSim === 'sim1'
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'glass-btn text-[var(--ink-ivory)]'
+                }`}
+              >
+                SIM 1
+              </button>
+              <button
+                onClick={() => onUpdateRules({ defaultSim: 'sim2', askSimEveryCall: false })}
+                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                  !settings.rules.askSimEveryCall && settings.rules.defaultSim === 'sim2'
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'glass-btn text-[var(--ink-ivory)]'
+                }`}
+              >
+                SIM 2
+              </button>
+              <button
+                onClick={() => onUpdateRules({ askSimEveryCall: true })}
+                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                  settings.rules.askSimEveryCall
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'glass-btn text-[var(--ink-ivory)]'
+                }`}
+              >
+                Ask every call
+              </button>
+            </div>
           </section>
 
           {/* Authentic Antique Acoustics & Dial Feel */}

@@ -36,11 +36,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -184,7 +186,7 @@ fun RotaryDailApp(
         }
     }
 
-    val activeCarrier = if (rules.defaultSimSlot == 1) rules.sim2Carrier else rules.sim1Carrier
+    val activeSimLabel = "SIM ${rules.defaultSimSlot + 1}"
 
     fun startDial(rawNumber: String, chosenSim: SimAccountInfo? = null) {
         val target = rawNumber.trim()
@@ -234,8 +236,8 @@ fun RotaryDailApp(
                 when (tab) {
                     AppTab.DIAL -> DialTab(
                         dialed = dialed,
-                        activeCarrier = if (rules.askSimEveryCall && simAccounts.size > 1) "Ask SIM" else "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
-                        carrierShort = activeCarrier,
+                        activeCarrier = if (rules.askSimEveryCall && simAccounts.size > 1) "Ask SIM" else activeSimLabel,
+                        carrierShort = activeSimLabel,
                         dndEnabled = rules.dndEnabled,
                         dialSpeed = rules.dialSpeed,
                         matchedName = remember(dialed, contacts) {
@@ -309,8 +311,6 @@ fun RotaryDailApp(
             DualSimDialog(
                 phone = target,
                 simAccounts = simAccounts,
-                sim1Carrier = rules.sim1Carrier,
-                sim2Carrier = rules.sim2Carrier,
                 onPick = { account ->
                     pendingCallNumber = null
                     startDial(target, account)
@@ -342,7 +342,7 @@ fun RotaryDailApp(
                         previewCall = ActiveCallUiState(
                             phoneNumber = sampleNum,
                             state = Call.STATE_DIALING,
-                            simLabel = "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
+                            simLabel = activeSimLabel,
                             isPreview = true
                         )
                     },
@@ -352,7 +352,7 @@ fun RotaryDailApp(
                         previewCall = ActiveCallUiState(
                             phoneNumber = sampleNum,
                             state = Call.STATE_RINGING,
-                            simLabel = "SIM ${rules.defaultSimSlot + 1} · $activeCarrier",
+                            simLabel = activeSimLabel,
                             isPreview = true
                         )
                     },
@@ -367,7 +367,7 @@ fun RotaryDailApp(
                 val k = IndiaFormat.normalize10(call.phoneNumber)
                 contacts.firstOrNull { IndiaFormat.normalize10(it.phone) == k }?.name
             }
-            val displaySim = call.simLabel.ifBlank { "SIM ${rules.defaultSimSlot + 1} · $activeCarrier" }
+            val displaySim = call.simLabel.ifBlank { activeSimLabel }
             InCallOverlay(
                 call = call,
                 callerName = callerName,
@@ -431,6 +431,26 @@ fun RotaryDailApp(
                     if (!call.isPreview) {
                         RotaryInCallService.activeInstance?.sendDtmf(digit)
                     }
+                },
+                onAddCall = {
+                    if (call.isPreview) {
+                        Toast.makeText(context, "Add Call opens the dialer on a live call", Toast.LENGTH_SHORT).show()
+                    } else {
+                        if (!call.isOnHold) {
+                            RotaryInCallService.activeInstance?.toggleHold()
+                        }
+                        val intent = Intent(Intent.ACTION_DIAL).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                },
+                onRecordUnsupported = {
+                    Toast.makeText(
+                        context,
+                        "Android blocks direct call audio recording for third-party apps",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             )
         }
@@ -1098,9 +1118,6 @@ private fun OverflowControlsSheet(
     var updateStatus by remember { mutableStateOf("") }
     var latestRelease by remember { mutableStateOf<ReleaseMetadata?>(null) }
 
-    val sim1Name = formatSimCarrierName(0, simAccounts.getOrNull(0)?.label.orEmpty(), rules.sim1Carrier)
-    val sim2Name = formatSimCarrierName(1, simAccounts.getOrNull(1)?.label.orEmpty(), rules.sim2Carrier)
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1170,27 +1187,21 @@ private fun OverflowControlsSheet(
             }
         }
 
-        // Dual-SIM Default Calling Selection + Carrier Labels
+        // Dual-SIM Default Calling Selection (SIM 1 / SIM 2 only — no carrier names)
         GlassCard {
             Text("Default SIM for Calls", color = InkWhite, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-            Text("Choose which SIM places your calls or ask every time.", color = InkMuted, fontSize = 11.sp)
+            Text("Choose SIM 1, SIM 2, or ask every time you call.", color = InkMuted, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChipBtn("SIM 1 · $sim1Name", !rules.askSimEveryCall && rules.defaultSimSlot == 0) {
+                FilterChipBtn("SIM 1", !rules.askSimEveryCall && rules.defaultSimSlot == 0) {
                     onUpdateRules(rules.copy(defaultSimSlot = 0, askSimEveryCall = false))
                 }
-                FilterChipBtn("SIM 2 · $sim2Name", !rules.askSimEveryCall && rules.defaultSimSlot == 1) {
+                FilterChipBtn("SIM 2", !rules.askSimEveryCall && rules.defaultSimSlot == 1) {
                     onUpdateRules(rules.copy(defaultSimSlot = 1, askSimEveryCall = false))
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChipBtn("Ask every call", rules.askSimEveryCall) {
                     onUpdateRules(rules.copy(askSimEveryCall = true))
                 }
             }
-            Text("SIM 1 Carrier Label", color = InkMuted, fontSize = 11.sp)
-            CarrierSelectorRow(rules.sim1Carrier) { onUpdateRules(rules.copy(sim1Carrier = it)) }
-            Text("SIM 2 Carrier Label", color = InkMuted, fontSize = 11.sp)
-            CarrierSelectorRow(rules.sim2Carrier) { onUpdateRules(rules.copy(sim2Carrier = it)) }
         }
 
         // Rotary Sound & Feel
@@ -1339,12 +1350,15 @@ private fun InCallOverlay(
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onToggleHold: () -> Unit,
-    onSendDtmf: (Char) -> Unit
+    onSendDtmf: (Char) -> Unit,
+    onAddCall: () -> Unit,
+    onRecordUnsupported: () -> Unit
 ) {
     var smsOpen by remember { mutableStateOf(false) }
     var smsLang by remember { mutableStateOf("EN") }
     var dtmfOpen by remember { mutableStateOf(false) }
     var dtmfDigits by remember { mutableStateOf("") }
+    var isRecordingPreview by remember { mutableStateOf(false) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
 
     val isIncoming = call.state == Call.STATE_RINGING
@@ -1520,6 +1534,14 @@ private fun InCallOverlay(
                         Spacer(Modifier.height(8.dp))
                         Text("Emergency Service", color = DangerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
+                    if (isRecordingPreview) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.FiberManualRecord, contentDescription = null, tint = DangerRed, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("REC (Preview)", color = DangerRed, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
 
@@ -1581,16 +1603,31 @@ private fun InCallOverlay(
                 }
 
                 !isIncoming -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CallControlTile(if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic, if (call.isMuted) "Muted" else "Mute", call.isMuted, Modifier.weight(1f), onToggleMute)
-                            CallControlTile(Icons.Filled.VolumeUp, "Speaker", call.isSpeakerOn, Modifier.weight(1f), onToggleSpeaker)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CallControlTile(if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic, if (call.isMuted) "Muted" else "Mute", call.isMuted, Modifier.weight(1f), onClick = onToggleMute)
+                            CallControlTile(Icons.Filled.VolumeUp, "Speaker", call.isSpeakerOn, Modifier.weight(1f), onClick = onToggleSpeaker)
+                            CallControlTile(if (call.isOnHold) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (call.isOnHold) "Resume" else "Hold", call.isOnHold, Modifier.weight(1f), onClick = onToggleHold)
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CallControlTile(if (call.isOnHold) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (call.isOnHold) "Resume" else "Hold", call.isOnHold, Modifier.weight(1f), onToggleHold)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CallControlTile(Icons.Filled.PersonAdd, "Add Call", false, Modifier.weight(1f), onClick = onAddCall)
                             CallControlTile(Icons.Filled.Dialpad, "Keypad", dtmfOpen, Modifier.weight(1f)) {
                                 soundEngine.playWindClick()
                                 dtmfOpen = !dtmfOpen
+                            }
+                            CallControlTile(
+                                icon = Icons.Filled.FiberManualRecord,
+                                label = if (isRecordingPreview) "Recording" else "Record",
+                                active = isRecordingPreview,
+                                modifier = Modifier.weight(1f),
+                                activeTint = DangerRed
+                            ) {
+                                soundEngine.playWindClick()
+                                if (call.isPreview) {
+                                    isRecordingPreview = !isRecordingPreview
+                                } else {
+                                    onRecordUnsupported()
+                                }
                             }
                         }
                     }
@@ -1678,8 +1715,6 @@ private fun InCallOverlay(
 private fun DualSimDialog(
     phone: String,
     simAccounts: List<SimAccountInfo>,
-    sim1Carrier: String,
-    sim2Carrier: String,
     onPick: (SimAccountInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1732,8 +1767,6 @@ private fun DualSimDialog(
             Spacer(Modifier.height(4.dp))
 
             simAccounts.forEachIndexed { idx, sim ->
-                val fallbackCarrier = if (idx == 0) sim1Carrier else sim2Carrier
-                val carrierLabel = formatSimCarrierName(idx, sim.label, fallbackCarrier)
                 Surface(
                     onClick = { onPick(sim) },
                     shape = RoundedCornerShape(16.dp),
@@ -1771,15 +1804,15 @@ private fun DualSimDialog(
                             }
                             Column {
                                 Text(
-                                    text = "SIM ${idx + 1} · $carrierLabel",
+                                    text = "SIM ${idx + 1}",
                                     color = InkWhite,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Tap to call on this SIM",
+                                    text = "Tap to call on SIM ${idx + 1}",
                                     color = InkMuted,
                                     fontSize = 11.sp
                                 )
@@ -1825,24 +1858,6 @@ private fun DualSimDialog(
                 }
             }
         }
-    }
-}
-
-private fun formatSimCarrierName(slotIndex: Int, rawLabel: String, fallbackCarrier: String): String {
-    val cleaned = rawLabel.trim()
-    val genericLabels = setOf(
-        "sim ${slotIndex + 1}",
-        "sim${slotIndex + 1}",
-        "slot ${slotIndex + 1}",
-        "slot${slotIndex + 1}",
-        "card ${slotIndex + 1}",
-        "sub ${slotIndex + 1}",
-        "sim"
-    )
-    return if (cleaned.isEmpty() || genericLabels.contains(cleaned.lowercase(Locale.ROOT))) {
-        fallbackCarrier
-    } else {
-        cleaned
     }
 }
 
@@ -1898,15 +1913,6 @@ private fun FilterChipBtn(label: String, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun CarrierSelectorRow(selected: String, onSelect: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IndiaFormat.indianCarriers.forEach { carrier ->
-            FilterChipBtn(carrier, selected == carrier) { onSelect(carrier) }
-        }
-    }
-}
-
-@Composable
 private fun RuleSwitchRow(title: String, desc: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1936,6 +1942,7 @@ private fun CallControlTile(
     label: String,
     active: Boolean,
     modifier: Modifier = Modifier,
+    activeTint: Color = Color.White,
     onClick: () -> Unit
 ) {
     Column(
@@ -1948,9 +1955,9 @@ private fun CallControlTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) Color.White else InkMuted, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = if (active) activeTint else InkMuted, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, color = if (active) Color.White else InkMuted, fontSize = 11.sp)
+        Text(label, color = if (active) activeTint else InkMuted, fontSize = 11.sp, maxLines = 1)
     }
 }
 

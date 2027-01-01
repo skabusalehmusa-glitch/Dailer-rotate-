@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Circle,
   Grid3X3,
   MessageSquare,
   Mic,
@@ -52,6 +53,7 @@ export const CallScreens: React.FC<CallScreensProps> = ({
   const [smsLang, setSmsLang] = useState<'EN' | 'HI'>('EN');
   const [addingCall, setAddingCall] = useState(false);
   const [secondNumber, setSecondNumber] = useState('+91 ');
+  const [recording, setRecording] = useState(false);
 
   useEffect(() => {
     if (call.phase !== 'active' || !call.connectedAt) {
@@ -66,7 +68,10 @@ export const CallScreens: React.FC<CallScreensProps> = ({
 
   useEffect(() => {
     if (call.phase !== 'incoming') setSmsOpen(false);
-    if (call.phase !== 'active') setAddingCall(false);
+    if (call.phase !== 'active') {
+      setAddingCall(false);
+      setRecording(false);
+    }
   }, [call.phase]);
 
   if (call.phase === 'idle') return null;
@@ -103,7 +108,7 @@ export const CallScreens: React.FC<CallScreensProps> = ({
         {/* Top Caller Display Card */}
         <div className="text-center">
           <div className="text-xs tracking-[0.16em] text-[var(--ink-sand)]">
-            {call.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'} · {call.carrier}
+            {call.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'}
           </div>
 
           <div className="glass-plate mx-auto mt-4 rounded-[24px] px-5 py-6">
@@ -133,6 +138,12 @@ export const CallScreens: React.FC<CallScreensProps> = ({
             {call.isEmergency && (
               <p className="mt-2 text-xs font-semibold text-red-300">
                 Emergency Service
+              </p>
+            )}
+            {recording && (
+              <p className="mt-2 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold text-red-300">
+                <Circle className="h-2.5 w-2.5 fill-red-400 text-red-400" />
+                REC (Preview)
               </p>
             )}
             {call.secondCallPhone && (
@@ -276,9 +287,17 @@ export const CallScreens: React.FC<CallScreensProps> = ({
                 disabled={call.phase !== 'active'}
                 onClick={onToggleDtmf}
               />
-              <div className="glass-panel flex flex-col items-center justify-center rounded-2xl p-2 text-center">
-                <span className="text-[11px] text-[var(--ink-sand)]">Preview</span>
-              </div>
+              <CallCtrl
+                icon={
+                  <Circle
+                    className={`h-5 w-5 ${recording ? 'fill-red-400 text-red-400' : ''}`}
+                  />
+                }
+                label={recording ? 'Recording' : 'Record'}
+                active={recording}
+                activeClassName="border-red-400/50 bg-red-500/15 text-red-300"
+                onClick={() => setRecording((r) => !r)}
+              />
             </div>
           ) : null}
         </div>
@@ -336,15 +355,16 @@ const CallCtrl: React.FC<{
   icon: React.ReactNode;
   label: string;
   active?: boolean;
+  activeClassName?: string;
   disabled?: boolean;
   onClick: () => void;
-}> = ({ icon, label, active, disabled, onClick }) => (
+}> = ({ icon, label, active, activeClassName, disabled, onClick }) => (
   <button
     onClick={onClick}
     disabled={disabled}
     className={`flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-xs cursor-pointer disabled:opacity-40 ${
       active
-        ? 'border-white/40 bg-white/20 text-white'
+        ? activeClassName || 'border-white/40 bg-white/20 text-white'
         : 'glass-btn text-[var(--ink-sand)]'
     }`}
   >

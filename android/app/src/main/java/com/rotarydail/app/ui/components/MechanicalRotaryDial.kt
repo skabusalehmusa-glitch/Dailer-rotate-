@@ -60,7 +60,7 @@ private val HOLES = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map
 @Composable
 fun MechanicalRotaryDial(
     modifier: Modifier = Modifier,
-    carrierLabel: String = "JIO",
+    carrierLabel: String = "SIM 1",
     dialSpeed: Float = 1.0f,
     soundEngine: RotarySoundEngine? = null,
     onDigitDialed: (String) -> Unit

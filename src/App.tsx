@@ -132,6 +132,7 @@ export default function App() {
 
   const activeCarrier: IndianCarrier =
     settings.rules.defaultSim === 'sim1' ? settings.rules.sim1Carrier : settings.rules.sim2Carrier;
+  const activeSimLabel = settings.rules.defaultSim === 'sim1' ? 'SIM 1' : 'SIM 2';
 
   const beginOutgoingCall = useCallback(
     (phone: string, simSlot: SimSlotId, carrier: IndianCarrier, name?: string, ringtone?: RingtoneId) => {
@@ -425,7 +426,7 @@ export default function App() {
               <div className="flex items-center gap-2 text-xs tracking-[0.1em] text-[var(--ink-sand)]">
                 <span className="font-mono-tech text-[var(--ink-brass)]">+91</span>
                 <span>·</span>
-                <span>{activeCarrier}</span>
+                <span>{settings.rules.askSimEveryCall ? 'Ask SIM' : activeSimLabel}</span>
                 {settings.rules.dndEnabled && <span>· DND</span>}
               </div>
               <button
@@ -484,7 +485,7 @@ export default function App() {
                 vibrateOnDial={settings.vibrateOnDial}
                 hapticFeedback={settings.hapticFeedback}
                 batterySaver={settings.batterySaver}
-                carrierLabel={activeCarrier}
+                carrierLabel={activeSimLabel}
               />
             </div>
 

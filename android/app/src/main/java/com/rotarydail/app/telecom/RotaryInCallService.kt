@@ -103,7 +103,8 @@ class RotaryInCallService : InCallService() {
         return try {
             val handle = call.details.accountHandle ?: return ""
             val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-            tm.getPhoneAccount(handle)?.label?.toString().orEmpty()
+            val idx = tm.callCapablePhoneAccounts.indexOfFirst { it == handle }
+            if (idx >= 0) "SIM ${idx + 1}" else ""
         } catch (_: Throwable) {
             ""
         }

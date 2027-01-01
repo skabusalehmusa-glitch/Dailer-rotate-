@@ -185,7 +185,7 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                       </span>
                     </div>
                     <div className="mt-0.5 text-[11px] text-[var(--ink-sand)] tabular-nums truncate">
-                      <span>{item.carrier}</span>
+                      <span>{item.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'}</span>
                       {item.durationSec > 0 && (
                         <>
                           <span> · </span>
