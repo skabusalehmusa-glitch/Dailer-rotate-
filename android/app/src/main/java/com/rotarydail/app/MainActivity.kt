@@ -2,11 +2,13 @@ package com.rotarydail.app
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
-import android.net.Uri
 import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -14,11 +16,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import com.rotarydail.app.audio.RotarySoundEngine
 import com.rotarydail.app.data.DeviceRepositories
+import com.rotarydail.app.data.IndiaFormat
+import com.rotarydail.app.telecom.RotaryInCallService
 import com.rotarydail.app.telecom.SimAccountManager
+import com.rotarydail.app.ui.screens.IncomingDialRequest
 import com.rotarydail.app.ui.screens.RotaryDailApp
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +33,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var repositories: DeviceRepositories
     private lateinit var soundEngine: RotarySoundEngine
     private var refreshTrigger by mutableIntStateOf(0)
+
+    private var incomingDialRequest by mutableStateOf<IncomingDialRequest?>(null)
+    private var clipboardNumberPrompt by mutableStateOf<String?>(null)
+    private var clipboardRawPending: String? = null
+    private var lastHandledIntentToken = 0L
+
+    private val clipboardPrefs by lazy {
+        getSharedPreferences("rotary_clipboard_prefs", Context.MODE_PRIVATE)
+    }
 
     private val defaultDialerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -53,6 +68,7 @@ class MainActivity : ComponentActivity() {
         soundEngine = RotarySoundEngine()
 
         requestCorePermissions()
+        handleIncomingIntent(intent)
 
         setContent {
             RotaryDailApp(
@@ -60,6 +76,10 @@ class MainActivity : ComponentActivity() {
                 simManager = simAccountManager,
                 soundEngine = soundEngine,
                 refreshTrigger = refreshTrigger,
+                incomingDialRequest = incomingDialRequest,
+                clipboardNumberPrompt = clipboardNumberPrompt,
+                onIncomingDialConsumed = { incomingDialRequest = null },
+                onClipboardHandled = { markClipboardHandled() },
                 onSendQuickSms = { phone, message -> sendQuickDeclineSms(phone, message) },
                 onRequestRoleDialer = { requestDefaultDialerRole() },
                 onOpenContactsInsert = { openSystemAddContact() }
@@ -67,14 +87,92 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         refreshTrigger++
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            window.decorView.post { checkClipboardForPhoneNumber() }
+        }
+    }
+
     override fun onDestroy() {
         soundEngine.release()
         super.onDestroy()
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_DIAL &&
+            action != Intent.ACTION_VIEW &&
+            action != Intent.ACTION_CALL
+        ) {
+            return
+        }
+
+        val data = intent.data ?: return
+        if (!data.scheme.equals("tel", ignoreCase = true)) return
+        val rawPart = data.schemeSpecificPart ?: return
+        val cleaned = IndiaFormat.sanitizeDialInput(rawPart)
+        if (cleaned.isEmpty()) return
+
+        val token = System.nanoTime()
+        lastHandledIntentToken = System.currentTimeMillis()
+        // Suppress clipboard popup when another app directly redirects a number to us
+        clipboardNumberPrompt = null
+        incomingDialRequest = IncomingDialRequest(
+            number = cleaned,
+            autoCall = (action == Intent.ACTION_CALL),
+            token = token
+        )
+    }
+
+    private fun checkClipboardForPhoneNumber() {
+        // Skip while a live call is on screen or right after an external tel: redirect
+        if (RotaryInCallService.callState.value != null) return
+        if (incomingDialRequest != null) return
+        if (System.currentTimeMillis() - lastHandledIntentToken < 1500L) return
+
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val clip = try {
+            if (!cm.hasPrimaryClip()) return
+            cm.primaryClip
+        } catch (_: Throwable) {
+            return
+        } ?: return
+
+        if (clip.itemCount == 0) return
+        val rawText = try {
+            clip.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+        } catch (_: Throwable) {
+            null
+        } ?: return
+
+        if (rawText.isEmpty()) return
+        val lastSeen = clipboardPrefs.getString("last_clipboard_text", "").orEmpty()
+        if (rawText == lastSeen) return
+
+        val extracted = IndiaFormat.extractDialableNumber(rawText) ?: return
+        clipboardRawPending = rawText
+        clipboardNumberPrompt = extracted
+    }
+
+    private fun markClipboardHandled() {
+        clipboardRawPending?.let { raw ->
+            clipboardPrefs.edit().putString("last_clipboard_text", raw).apply()
+        }
+        clipboardRawPending = null
+        clipboardNumberPrompt = null
     }
 
     private fun sendQuickDeclineSms(phone: String, message: String) {

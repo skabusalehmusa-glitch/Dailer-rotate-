@@ -6,11 +6,13 @@ import {
   INITIAL_CONTACTS,
   INITIAL_RECENTS,
   DEFAULT_SETTINGS,
+  extractDialableNumber,
   formatIndianPhone,
   getEmergencyLabel,
   isEmergencyNumber,
   isTraiSpamPrefix,
   normalizeIndianKey,
+  sanitizeDialInput,
 } from './data/seed';
 import { rotaryAudio } from './audio/rotaryAudio';
 import {
@@ -28,6 +30,7 @@ import { RecentsView } from './components/RecentsView';
 import { ContactsView } from './components/ContactsView';
 import { OverflowMenuSheet } from './components/OverflowMenuSheet';
 import { SimSelectModal } from './components/SimSelectModal';
+import { ClipboardNumberModal } from './components/ClipboardNumberModal';
 import { CallScreens } from './components/CallScreens';
 
 const KEYS = {
@@ -35,6 +38,7 @@ const KEYS = {
   recents: 'rotary_dail_in_recents_v2',
   settings: 'rotary_dail_in_settings_v3',
   blocked: 'rotary_dail_in_blocked_v2',
+  lastClipboard: 'rotary_dail_in_last_clip_v1',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -68,11 +72,14 @@ export default function App() {
     name?: string;
     ringtone: RingtoneId;
   } | null>(null);
+  const [clipboardPrompt, setClipboardPrompt] = useState<string | null>(null);
   const [callState, setCallState] = useState<ActiveCallState>({ phase: 'idle' });
   const [toast, setToast] = useState<string | null>(null);
 
   const outgoingTimerRef = useRef<number | null>(null);
   const endedTimerRef = useRef<number | null>(null);
+  const clipboardRawPendingRef = useRef<string | null>(null);
+  const lastRedirectAtRef = useRef<number>(0);
 
   useEffect(() => localStorage.setItem(KEYS.contacts, JSON.stringify(contacts)), [contacts]);
   useEffect(() => localStorage.setItem(KEYS.recents, JSON.stringify(recents)), [recents]);
@@ -92,6 +99,107 @@ export default function App() {
     setToast(msg);
     window.setTimeout(() => setToast((p) => (p === msg ? null : p)), 2800);
   }, []);
+
+  const markClipboardHandled = useCallback(() => {
+    const raw = clipboardRawPendingRef.current;
+    if (raw) {
+      try {
+        localStorage.setItem(KEYS.lastClipboard, raw);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    clipboardRawPendingRef.current = null;
+    setClipboardPrompt(null);
+  }, []);
+
+  const evaluateClipboardText = useCallback(
+    (rawText: string | null | undefined, forceShow = false) => {
+      if (!rawText) return;
+      const trimmed = rawText.trim();
+      if (!trimmed) return;
+      if (callState.phase !== 'idle') return;
+      if (!forceShow && Date.now() - lastRedirectAtRef.current < 1500) return;
+
+      if (!forceShow) {
+        try {
+          if (localStorage.getItem(KEYS.lastClipboard) === trimmed) return;
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      const extracted = extractDialableNumber(trimmed);
+      if (!extracted) return;
+      clipboardRawPendingRef.current = trimmed;
+      setClipboardPrompt(extracted);
+    },
+    [callState.phase]
+  );
+
+  // Mirror Android tel: intent redirects via ?tel=..., ?dial=..., or #tel:...
+  useEffect(() => {
+    const applyTelFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const queryTel = params.get('tel') || params.get('dial');
+      const hashTel = window.location.hash.toLowerCase().startsWith('#tel:')
+        ? window.location.hash.slice(5)
+        : '';
+      const raw = queryTel || hashTel;
+      if (!raw) return;
+      const cleaned = sanitizeDialInput(raw);
+      if (!cleaned) return;
+      lastRedirectAtRef.current = Date.now();
+      setClipboardPrompt(null);
+      setMenuOpen(false);
+      setTab('dial');
+      setDialed(cleaned);
+      showToast(`Number ready to call: ${formatIndianPhone(cleaned)}`);
+    };
+    applyTelFromUrl();
+    window.addEventListener('hashchange', applyTelFromUrl);
+    return () => window.removeEventListener('hashchange', applyTelFromUrl);
+  }, [showToast]);
+
+  // Mirror Android onWindowFocusChanged clipboard detection + Ctrl/Cmd+V paste
+  useEffect(() => {
+    const tryReadClipboard = async () => {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return;
+      try {
+        const text = await navigator.clipboard.readText();
+        evaluateClipboardText(text, false);
+      } catch {
+        // Browsers block silent clipboard reads until permission is granted
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void tryReadClipboard();
+    };
+    const handleFocus = () => {
+      void tryReadClipboard();
+    };
+    const handlePaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      const text = e.clipboardData?.getData('text');
+      if (text) {
+        evaluateClipboardText(text, true);
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('paste', handlePaste);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('paste', handlePaste);
+    };
+  }, [evaluateClipboardText]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -384,7 +492,13 @@ export default function App() {
                         : 'India (+91)'}
                 </div>
                 <div
-                  className="engraved-ink mt-1 min-h-[44px] overflow-x-auto font-display text-[36px] font-medium leading-tight tracking-[0.02em] tabular-nums whitespace-nowrap"
+                  className={`engraved-ink mt-1 min-h-[44px] overflow-x-auto font-display font-medium leading-tight tracking-[0.02em] tabular-nums whitespace-nowrap ${
+                    (dialed ? formatIndianPhone(dialed) : '+91').length <= 12
+                      ? 'text-[36px]'
+                      : (dialed ? formatIndianPhone(dialed) : '+91').length <= 16
+                        ? 'text-[28px]'
+                        : 'text-[22px]'
+                  }`}
                   aria-live="polite"
                 >
                   {dialed ? formatIndianPhone(dialed) : '+91'}
@@ -411,7 +525,7 @@ export default function App() {
             {/* Center Mechanical Antique Rotary Dial */}
             <div className="my-2 flex items-center justify-center">
               <RotaryDial
-                onDigitDialed={(d) => setDialed((prev) => (prev.length >= 12 ? prev : prev + d))}
+                onDigitDialed={(d) => setDialed((prev) => (prev.length >= 24 ? prev : prev + d))}
                 volume={settings.rotaryVolume}
                 muteEffects={settings.muteEffects}
                 dialSpeed={settings.dialSpeed}
@@ -541,6 +655,29 @@ export default function App() {
           onChange={updateSettings}
           onUpdateRules={updateRules}
           onClose={() => setMenuOpen(false)}
+        />
+      )}
+
+      {/* Copied Phone Number Popup */}
+      {clipboardPrompt && !pendingSimCall && callState.phase === 'idle' && (
+        <ClipboardNumberModal
+          phone={clipboardPrompt}
+          contactName={findContact(clipboardPrompt)?.name}
+          onCallNow={() => {
+            const target = clipboardPrompt;
+            markClipboardHandled();
+            setTab('dial');
+            setDialed(target);
+            initiateCall(target);
+          }}
+          onPaste={() => {
+            const target = clipboardPrompt;
+            markClipboardHandled();
+            setTab('dial');
+            setDialed(target);
+            showToast('Number pasted');
+          }}
+          onDismiss={markClipboardHandled}
         />
       )}
 

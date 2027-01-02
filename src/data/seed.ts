@@ -11,7 +11,7 @@ import {
 
 export const APP_ID = 'com.rotarydail.app';
 export const APP_NAME = 'Rotary dail';
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 export const INDIAN_CARRIERS: IndianCarrier[] = ['Jio', 'Airtel', 'Vi', 'BSNL'];
 
@@ -210,10 +210,71 @@ export function digitsOnly(phone: string): string {
 
 /** Normalize Indian numbers for consistent matching */
 export function normalizeIndianKey(phone: string): string {
-  const d = digitsOnly(phone);
+  const base = phone.split(/[,;]/)[0] || phone;
+  const d = digitsOnly(base);
   if (d.length === 12 && d.startsWith('91')) return d.slice(2);
   if (d.length === 11 && d.startsWith('0')) return d.slice(1);
   return d;
+}
+
+const DATE_LIKE_RE = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/;
+const PHONE_CANDIDATE_RE = /(?:\+?\d[\d\s\-().,;]{5,24}\d|\*[\d*#]{1,18}#)/g;
+
+/** Clean a raw tel: URI or copied number while preserving +, *, #, , and ; */
+export function sanitizeDialInput(raw: string): string {
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  const stripped = decoded.trim().replace(/^tel:/i, '').trim();
+  let out = '';
+  for (const ch of stripped) {
+    if ((ch >= '0' && ch <= '9') || ch === '*' || ch === '#' || ch === ',' || ch === ';') {
+      out += ch;
+    } else if (ch === '+' && out.length === 0) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** Detect a dialable phone number inside copied clipboard text (matching native IndiaFormat.kt) */
+export function extractDialableNumber(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 240) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('www.')) {
+    return null;
+  }
+
+  const cleanedDirect = sanitizeDialInput(trimmed);
+  if (isEmergencyNumber(cleanedDirect)) return cleanedDirect;
+  if (cleanedDirect.startsWith('*') && cleanedDirect.endsWith('#') && cleanedDirect.length >= 3) {
+    return cleanedDirect;
+  }
+
+  const stripped = trimmed.replace(/^tel:/i, '');
+  const onlyPhoneChars = /^[0-9+\-().,;*\s#]+$/.test(stripped);
+  if (onlyPhoneChars && !DATE_LIKE_RE.test(trimmed)) {
+    const dCount = digitsOnly(cleanedDirect).length;
+    if (dCount >= 7 && dCount <= 15) return cleanedDirect;
+  }
+
+  const matches = trimmed.match(PHONE_CANDIDATE_RE);
+  if (!matches) return null;
+  for (const candidate of matches) {
+    const c = candidate.trim();
+    if (DATE_LIKE_RE.test(c)) continue;
+    const sanitized = sanitizeDialInput(c);
+    const dCount = digitsOnly(sanitized).length;
+    if ((dCount >= 8 && dCount <= 15) || (sanitized.startsWith('*') && sanitized.endsWith('#'))) {
+      return sanitized;
+    }
+  }
+  return null;
 }
 
 export function isEmergencyNumber(raw: string): boolean {
@@ -232,27 +293,53 @@ export function isTraiSpamPrefix(raw: string): boolean {
   return key.startsWith('140') || key.startsWith('160');
 }
 
-/** Format Indian mobile numbers cleanly as +91 XXXXX XXXXX */
+/** Format Indian mobile, landline, toll-free, international, and DTMF-extension numbers cleanly */
 export function formatIndianPhone(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
   if (trimmed.toLowerCase() === 'private') return 'Private Number';
 
-  const d = digitsOnly(trimmed);
+  if (trimmed.includes('*') || trimmed.includes('#')) {
+    return sanitizeDialInput(trimmed) || trimmed;
+  }
+
+  const sepIdx = trimmed.search(/[,;]/);
+  const mainPart = sepIdx >= 0 ? trimmed.slice(0, sepIdx) : trimmed;
+  const extPart = sepIdx >= 0 ? trimmed.slice(sepIdx) : '';
+
+  const d = digitsOnly(mainPart);
   if (!d) return trimmed;
-  if (isEmergencyNumber(d)) return d;
+  if (isEmergencyNumber(d) && !extPart) return d;
+
+  // Toll-free 1800 / 1860 numbers
+  if ((d.startsWith('1800') || d.startsWith('1860')) && d.length >= 8) {
+    const formatted =
+      d.length >= 10 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : d;
+    return `${formatted}${extPart}`;
+  }
+
+  // Explicit non-Indian international number (+1..., +44..., etc.)
+  if (mainPart.trimStart().startsWith('+') && !d.startsWith('91') && d.length >= 7) {
+    return `+${d}${extPart}`;
+  }
 
   // Already prefixed with 91
   if (d.startsWith('91') && d.length > 2 && d.length <= 12) {
     const rest = d.slice(2);
-    if (rest.length <= 5) return `+91 ${rest}`;
-    return `+91 ${rest.slice(0, 5)} ${rest.slice(5)}`;
+    const formatted = rest.length <= 5 ? `+91 ${rest}` : `+91 ${rest.slice(0, 5)} ${rest.slice(5)}`;
+    return `${formatted}${extPart}`;
+  }
+
+  // Leading 0 landline / 11-digit mobile
+  if (d.startsWith('0') && d.length === 11) {
+    const rest = d.slice(1);
+    return `+91 ${rest.slice(0, 5)} ${rest.slice(5)}${extPart}`;
   }
 
   // Standard 10-digit Indian mobile input
-  if (d.length <= 5) return `+91 ${d}`;
-  if (d.length <= 10) return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
-  return `+${d}`;
+  if (d.length <= 5) return `+91 ${d}${extPart}`;
+  if (d.length <= 10) return `+91 ${d.slice(0, 5)} ${d.slice(5)}${extPart}`;
+  return `+${d}${extPart}`;
 }
 
 export function formatDuration(seconds: number): string {

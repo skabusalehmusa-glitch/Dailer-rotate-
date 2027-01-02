@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CallMissed
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -126,6 +127,12 @@ private val DangerRed = Color(0xFFFCA5A5)
 
 private enum class AppTab { DIAL, RECENTS, CONTACTS }
 
+data class IncomingDialRequest(
+    val number: String,
+    val autoCall: Boolean,
+    val token: Long
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RotaryDailApp(
@@ -133,6 +140,10 @@ fun RotaryDailApp(
     simManager: SimAccountManager,
     soundEngine: RotarySoundEngine,
     refreshTrigger: Int,
+    incomingDialRequest: IncomingDialRequest? = null,
+    clipboardNumberPrompt: String? = null,
+    onIncomingDialConsumed: () -> Unit = {},
+    onClipboardHandled: () -> Unit = {},
     onSendQuickSms: (phone: String, message: String) -> Unit,
     onRequestRoleDialer: () -> Unit,
     onOpenContactsInsert: () -> Unit
@@ -222,6 +233,23 @@ fun RotaryDailApp(
         }
     }
 
+    LaunchedEffect(incomingDialRequest?.token) {
+        val req = incomingDialRequest ?: return@LaunchedEffect
+        tab = AppTab.DIAL
+        menuOpen = false
+        dialed = req.number
+        onIncomingDialConsumed()
+        if (req.autoCall) {
+            startDial(req.number)
+        } else {
+            Toast.makeText(
+                context,
+                "Number ready to call: ${IndiaFormat.formatIndianPhone(req.number)}",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -251,7 +279,7 @@ fun RotaryDailApp(
                         },
                         soundEngine = soundEngine,
                         onOpenMenu = { menuOpen = true },
-                        onDigit = { d -> if (dialed.length < 15) dialed += d },
+                        onDigit = { d -> if (dialed.length < 24) dialed += d },
                         onClear = { dialed = "" },
                         onDelete = { if (dialed.isNotEmpty()) dialed = dialed.dropLast(1) },
                         onCall = { startDial(dialed) },
@@ -305,6 +333,34 @@ fun RotaryDailApp(
                 activeTab = tab,
                 unreadMissedCount = unreadMissedCount,
                 onSelect = { tab = it }
+            )
+        }
+
+        // Copied Phone Number Popup (shown when returning after copying a number)
+        if (clipboardNumberPrompt != null && pendingCallNumber == null && activeCall == null) {
+            val copiedName = remember(clipboardNumberPrompt, contacts) {
+                val k = IndiaFormat.normalize10(clipboardNumberPrompt)
+                if (k.isEmpty()) null
+                else contacts.firstOrNull { IndiaFormat.normalize10(it.phone) == k }?.name
+            }
+            ClipboardNumberDialog(
+                phone = clipboardNumberPrompt,
+                contactName = copiedName,
+                onCallNow = {
+                    val target = clipboardNumberPrompt
+                    onClipboardHandled()
+                    tab = AppTab.DIAL
+                    dialed = target
+                    startDial(target)
+                },
+                onPaste = {
+                    val target = clipboardNumberPrompt
+                    onClipboardHandled()
+                    tab = AppTab.DIAL
+                    dialed = target
+                    Toast.makeText(context, "Number pasted", Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = onClipboardHandled
             )
         }
 
@@ -482,7 +538,7 @@ private fun DialTab(
                             matchedName != null -> matchedName
                             emergencyLabel != null -> emergencyLabel
                             isSpam -> "TRAI 140/160 Telemarketer Prefix"
-                            dialed.isNotEmpty() -> "India (+91) · ${dialed.length} digits"
+                            dialed.isNotEmpty() -> "India (+91) · ${dialed.count { it.isDigit() }} digits"
                             else -> "India (+91)"
                         },
                         color = if (isSpam) DangerRed else InkMuted,
@@ -1786,6 +1842,172 @@ private fun DualSimDialog(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClipboardNumberDialog(
+    phone: String,
+    contactName: String?,
+    onCallNow: () -> Unit,
+    onPaste: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val formatted = IndiaFormat.formatIndianPhone(phone)
+    val digitCount = phone.count { it.isDigit() }
+    val scrollState = rememberScrollState()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xE0000000))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 350.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(OverlayCardBg)
+                .border(1.dp, ChampagneBorder, RoundedCornerShape(26.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "COPIED NUMBER",
+                        color = InkBrass,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.2.sp
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Dial copied number?",
+                        color = InkWhite,
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 21.sp,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
+                GlassIconButton(onClick = onDismiss, contentDescription = "Dismiss") {
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = InkWhite, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(OverlayRowBg)
+                    .border(0.8.dp, GlassBorderBright, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = contactName ?: "$digitCount digits ready to dial",
+                    color = if (contactName != null) InkBrass else InkMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(scrollState),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = formatted,
+                        color = InkWhite,
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = if (formatted.length <= 16) 22.sp else 18.sp,
+                        letterSpacing = 0.5.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    onClick = onPaste,
+                    shape = RoundedCornerShape(999.dp),
+                    color = ChampagneBg,
+                    border = BorderStroke(0.9.dp, ChampagneBorder),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.ContentPaste, contentDescription = null, tint = ChampagneInk, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Paste", color = ChampagneInk, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Surface(
+                    onClick = onCallNow,
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.verticalGradient(listOf(EmeraldTop, EmeraldBottom)))
+                        .border(1.dp, Color(0x668CF0C8), RoundedCornerShape(999.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Call", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF1A1A23),
+                border = BorderStroke(0.8.dp, GlassBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier.padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Dismiss", color = InkMuted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
