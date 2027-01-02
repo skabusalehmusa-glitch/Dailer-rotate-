@@ -61,13 +61,13 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header with 3-dot overflow menu (no Settings icon or label) */}
-      <header className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[var(--line-subtle)]">
+      {/* Header with 3-dot overflow menu */}
+      <header className="flex items-center justify-between px-5 pt-5 pb-3">
         <div>
-          <h1 className="font-display text-3xl font-bold leading-none text-[var(--ink-ivory)]">
+          <h1 className="font-display text-[32px] font-semibold leading-none tracking-tight text-[var(--ink-ivory)]">
             Recents
           </h1>
-          <p className="mt-1 text-xs text-[var(--ink-sand)] tabular-nums">
+          <p className="mt-1.5 text-xs text-[var(--ink-sand)] tabular-nums">
             {recents.length} calls · {totalMissedRecords} missed
           </p>
         </div>
@@ -75,14 +75,14 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
           {recents.length > 0 && (
             <button
               onClick={onClearRecents}
-              className="glass-btn min-h-[38px] rounded-lg px-3 text-xs text-[var(--ink-ivory)] cursor-pointer whitespace-nowrap"
+              className="glass-btn min-h-[38px] rounded-full px-3.5 text-xs font-medium text-[var(--ink-ivory)] cursor-pointer whitespace-nowrap"
             >
               Clear
             </button>
           )}
           <button
             onClick={onOpenMenu}
-            className="glass-btn flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-brass)] cursor-pointer"
+            className="glass-btn flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-brass)] cursor-pointer"
             aria-label="More options"
           >
             <MoreVertical className="h-5 w-5" />
@@ -90,14 +90,12 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
         </div>
       </header>
 
-      {/* Filter Bar — Missed ALWAYS displays count (0 when empty/cleared) */}
-      <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-[var(--line-subtle)] overflow-x-auto">
+      {/* Filter Bar — Champagne glass active pill, Missed ALWAYS displays count */}
+      <div className="flex items-center gap-2 px-5 py-2.5 border-b border-[var(--line-subtle)] overflow-x-auto">
         <button
           onClick={() => handleTab('all')}
-          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-            filter === 'all'
-              ? 'bg-white text-zinc-950'
-              : 'glass-btn text-[var(--ink-sand)]'
+          className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'all' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-sand)]'
           }`}
         >
           All
@@ -105,10 +103,8 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
 
         <button
           onClick={() => handleTab('missed')}
-          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap tabular-nums cursor-pointer transition-colors ${
-            filter === 'missed'
-              ? 'bg-white text-zinc-950'
-              : 'glass-btn text-[var(--ink-ivory)]'
+          className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium whitespace-nowrap tabular-nums cursor-pointer transition-colors ${
+            filter === 'missed' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-ivory)]'
           }`}
         >
           Missed ({missedCount})
@@ -116,10 +112,8 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
 
         <button
           onClick={() => handleTab('incoming')}
-          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-            filter === 'incoming'
-              ? 'bg-white text-zinc-950'
-              : 'glass-btn text-[var(--ink-sand)]'
+          className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'incoming' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-sand)]'
           }`}
         >
           Incoming
@@ -127,20 +121,18 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
 
         <button
           onClick={() => handleTab('outgoing')}
-          className={`min-h-[36px] rounded-lg px-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-            filter === 'outgoing'
-              ? 'bg-white text-zinc-950'
-              : 'glass-btn text-[var(--ink-sand)]'
+          className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            filter === 'outgoing' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-sand)]'
           }`}
         >
           Outgoing
         </button>
       </div>
 
-      {/* Frosted Leather Call History List */}
-      <div className="vintage-scroll flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24">
+      {/* Sleek Hairline-Divided Call History List */}
+      <div className="vintage-scroll flex-1 overflow-y-auto px-4 py-1 pb-24 divide-y divide-[var(--line-subtle)]">
         {filtered.length === 0 ? (
-          <div className="glass-panel rounded-2xl p-8 text-center text-sm text-[var(--ink-sand)]">
+          <div className="py-16 text-center text-sm text-[var(--ink-sand)]">
             {filter === 'missed'
               ? 'No missed calls (0).'
               : 'No call records in this view.'}
@@ -160,11 +152,11 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
             return (
               <div
                 key={item.id}
-                className="glass-panel flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3"
+                className="flex items-center justify-between gap-2.5 px-1 py-3.5 transition-colors hover:bg-white/[0.025]"
               >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span
-                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line-subtle)] bg-black/25 ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.045] ${
                       item.direction === 'missed'
                         ? 'text-red-300'
                         : item.direction === 'incoming'
@@ -177,14 +169,14 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-display text-lg font-bold leading-tight truncate ${
-                          item.direction === 'missed' ? 'text-red-200' : 'text-[var(--ink-ivory)]'
+                        className={`text-[15px] font-semibold leading-tight tracking-tight truncate ${
+                          item.direction === 'missed' ? 'text-red-300' : 'text-[var(--ink-ivory)]'
                         }`}
                       >
                         {item.name || formatIndianPhone(item.phone)}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--ink-sand)] tabular-nums truncate">
+                    <div className="mt-0.5 text-[11.5px] text-[var(--ink-sand)] tabular-nums truncate">
                       <span>{item.simSlot === 'sim1' ? 'SIM 1' : 'SIM 2'}</span>
                       {item.durationSec > 0 && (
                         <>
@@ -196,7 +188,7 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                       <span>{formatTimestamp(item.timestamp)}</span>
                     </div>
                     {(item.blockedReason || item.spamFlag || isAllowed || isBlocked) && (
-                      <div className="mt-0.5 text-[11px] text-[var(--ink-brass)]">
+                      <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-brass)]">
                         {item.blockedReason
                           ? item.blockedReason
                           : isAllowed
@@ -211,11 +203,11 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
                   {!item.name && (
                     <button
                       onClick={() => onSaveUnknown(item.phone)}
-                      className="glass-btn flex h-9 w-9 items-center justify-center rounded-lg text-[var(--ink-sand)] cursor-pointer"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-sand)] hover:bg-white/10 hover:text-white cursor-pointer"
                       aria-label="Save number to contacts"
                       title="Save contact"
                     >
@@ -224,27 +216,27 @@ export const RecentsView: React.FC<RecentsViewProps> = ({
                   )}
                   <button
                     onClick={() => onToggleAllowlist(item.phone, item.name)}
-                    className={`glass-btn flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer ${
-                      isAllowed ? 'text-emerald-300 border-emerald-400/50' : 'text-[var(--ink-sand)]'
+                    className={`flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer ${
+                      isAllowed ? 'text-emerald-300' : 'text-[var(--ink-sand)]/70'
                     }`}
                     aria-label={isAllowed ? 'Remove from Allowlist' : 'Add to Allowlist'}
                     title={isAllowed ? 'In Allowlist' : 'Add to Allowlist'}
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <ShieldCheck className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => onToggleBlock(item.phone)}
-                    className={`glass-btn flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer ${
-                      isBlocked ? 'text-red-300 border-red-400/50' : 'text-[var(--ink-sand)]'
+                    className={`flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer ${
+                      isBlocked ? 'text-red-300' : 'text-[var(--ink-sand)]/70'
                     }`}
                     aria-label={isBlocked ? 'Unblock number' : 'Block number'}
                     title={isBlocked ? 'Unblock' : 'Block'}
                   >
-                    <ShieldBan className="h-3.5 w-3.5" />
+                    <ShieldBan className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => onCall(item.phone, item.name)}
-                    className="brass-call-btn flex h-10 w-10 items-center justify-center rounded-full text-amber-50 cursor-pointer"
+                    className="brass-call-btn ml-1 flex h-9 w-9 items-center justify-center rounded-full text-white cursor-pointer"
                     aria-label={`Call ${item.name || item.phone}`}
                   >
                     <Phone className="h-4 w-4" />

@@ -6,7 +6,6 @@ import {
   INITIAL_CONTACTS,
   INITIAL_RECENTS,
   DEFAULT_SETTINGS,
-  evaluateIncomingCall,
   formatIndianPhone,
   getEmergencyLabel,
   isEmergencyNumber,
@@ -209,72 +208,6 @@ export default function App() {
     ]
   );
 
-  const handleSimulateIncoming = useCallback(
-    (mode: 'contact' | 'allowlist' | 'spam140' | 'unknown' | 'private') => {
-      let phone = '+91 98301 51904';
-      let name: string | undefined;
-      let tone: RingtoneId = settings.defaultRingtone;
-
-      if (mode === 'allowlist') {
-        const allowed = contacts.find((c) => c.allowlisted) || contacts[0];
-        phone = allowed.phone;
-        name = allowed.name;
-        tone = allowed.ringtone;
-      } else if (mode === 'contact') {
-        const reg = contacts.find((c) => !c.allowlisted) || contacts[0];
-        phone = reg.phone;
-        name = reg.name;
-        tone = reg.ringtone;
-      } else if (mode === 'spam140') {
-        phone = '+91 14088 55210';
-      } else if (mode === 'unknown') {
-        phone = '+91 97112 44019';
-      } else {
-        phone = 'Private';
-      }
-
-      const decision = evaluateIncomingCall(phone, contacts, blockedNumbers, settings.rules);
-      if (!decision.allowed) {
-        const entry: CallRecord = {
-          id: `r-${Date.now()}`,
-          name,
-          phone,
-          direction: 'missed',
-          unreadMissed: true,
-          timestamp: Date.now(),
-          durationSec: 0,
-          simSlot: settings.rules.defaultSim,
-          carrier: activeCarrier,
-          spamFlag: decision.isSpam,
-          blockedReason: decision.reason,
-        };
-        setRecents((prev) => [entry, ...prev].slice(0, 120));
-        showToast(decision.reason || 'Call screened');
-        return;
-      }
-
-      rotaryAudio.stopRingback();
-      rotaryAudio.startRinging(tone, settings.ringingVolume);
-      setCallState({
-        phase: 'incoming',
-        phone,
-        name,
-        simSlot: settings.rules.defaultSim,
-        carrier: activeCarrier,
-        startedAt: Date.now(),
-        muted: false,
-        speaker: false,
-        held: false,
-        dtmfOpen: false,
-        dtmfDigits: '',
-        ringtone: tone,
-        isAllowlisted: decision.isAllowlisted,
-        isSpam: decision.isSpam,
-      });
-    },
-    [activeCarrier, blockedNumbers, contacts, settings.defaultRingtone, settings.ringingVolume, settings.rules, showToast]
-  );
-
   const handleAnswer = useCallback(() => {
     rotaryAudio.stopRinging();
     if (!settings.muteEffects) rotaryAudio.playReceiverPickup(settings.receiverVolume);
@@ -421,9 +354,9 @@ export default function App() {
       <div className="relative flex min-h-screen w-full max-w-[440px] flex-col">
         {tab === 'dial' && (
           <div className="flex flex-1 flex-col justify-between px-4 pt-4 pb-24">
-            {/* Minimal Top Row: +91 & Active Carrier · 3-dot Menu (⋮) */}
-            <header className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs tracking-[0.1em] text-[var(--ink-sand)]">
+            {/* Minimal Top Row: +91 · SIM 1  |  3-dot Menu (⋮) */}
+            <header className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2 text-xs font-medium tracking-[0.06em] text-[var(--ink-sand)]">
                 <span className="font-mono-tech text-[var(--ink-brass)]">+91</span>
                 <span>·</span>
                 <span>{settings.rules.askSimEveryCall ? 'Ask SIM' : activeSimLabel}</span>
@@ -438,10 +371,10 @@ export default function App() {
               </button>
             </header>
 
-            {/* Frosted Black Glass +91 Number Display Plate */}
+            {/* Sleek Rimless Glass +91 Number Deck */}
             <div className="mt-2">
-              <div className="glass-plate rounded-[22px] px-4 py-3.5 text-center">
-                <div className="min-h-[16px] text-[11px] tracking-[0.06em] text-[var(--ink-sand)] truncate">
+              <div className="glass-plate rounded-[28px] px-5 py-4 text-center">
+                <div className="min-h-[16px] text-[11.5px] font-medium tracking-[0.03em] text-[var(--ink-sand)] truncate">
                   {matchedDialContact
                     ? matchedDialContact.name
                     : emergencyLabel
@@ -451,7 +384,7 @@ export default function App() {
                         : 'India (+91)'}
                 </div>
                 <div
-                  className="engraved-ink mt-0.5 min-h-[42px] overflow-x-auto font-display text-[34px] font-bold leading-tight tracking-[0.04em] tabular-nums whitespace-nowrap"
+                  className="engraved-ink mt-1 min-h-[44px] overflow-x-auto font-display text-[36px] font-medium leading-tight tracking-[0.02em] tabular-nums whitespace-nowrap"
                   aria-live="polite"
                 >
                   {dialed ? formatIndianPhone(dialed) : '+91'}
@@ -460,12 +393,12 @@ export default function App() {
 
               {/* Quick Emergency Strip when dial plate is empty */}
               {!dialed && (
-                <div className="mt-2.5 flex items-center justify-center gap-2">
+                <div className="mt-3 flex items-center justify-center gap-2">
                   {EMERGENCY_NUMBERS.map((e) => (
                     <button
                       key={e.number}
                       onClick={() => initiateCall(e.number, e.label)}
-                      className="glass-btn min-h-[30px] rounded-full px-2.5 font-mono-tech text-[11px] text-[var(--ink-sand)] hover:text-[var(--ink-ivory)] cursor-pointer"
+                      className="glass-btn min-h-[30px] rounded-full px-3 font-mono-tech text-[11px] text-[var(--ink-sand)] hover:text-[var(--ink-ivory)] cursor-pointer"
                       title={e.label}
                     >
                       {e.number}
@@ -489,12 +422,12 @@ export default function App() {
               />
             </div>
 
-            {/* Classic Action Row: Clear · Receiver Call · Delete */}
+            {/* Classic Action Row: Clear · Call Orb · Delete */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-2">
               <button
                 onClick={() => setDialed('')}
                 disabled={!dialed}
-                className="glass-btn flex h-12 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[var(--ink-ivory)] cursor-pointer disabled:opacity-35"
+                className="glass-btn flex h-12 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--ink-ivory)] cursor-pointer disabled:opacity-35"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Clear
@@ -511,7 +444,7 @@ export default function App() {
               <button
                 onClick={() => setDialed((prev) => prev.slice(0, -1))}
                 disabled={!dialed}
-                className="glass-btn flex h-12 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-[var(--ink-ivory)] cursor-pointer disabled:opacity-35"
+                className="glass-btn flex h-12 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--ink-ivory)] cursor-pointer disabled:opacity-35"
               >
                 <Delete className="h-4 w-4" />
                 Delete
@@ -562,20 +495,20 @@ export default function App() {
           />
         )}
 
-        {/* EXACT 3-BUTTON BOTTOM BAR: 1. Dial  2. Recents  3. Contacts */}
+        {/* EXACT 3-BUTTON FLOATING DOCK: 1. Dial  2. Recents  3. Contacts */}
         <nav
           aria-label="Primary navigation"
-          className="fixed bottom-3 left-1/2 z-40 grid w-[calc(100%-24px)] max-w-[416px] -translate-x-1/2 grid-cols-3 rounded-[22px] p-1.5 glass-panel"
+          className="fixed bottom-3.5 left-1/2 z-40 grid w-[calc(100%-28px)] max-w-[412px] -translate-x-1/2 grid-cols-3 rounded-full p-1.5 glass-panel"
         >
           {(
             [
-              { id: 'dial', label: 'Dial', icon: <Phone className="h-5 w-5" /> },
+              { id: 'dial', label: 'Dial', icon: <Phone className="h-[19px] w-[19px]" /> },
               {
                 id: 'recents',
                 label: missedCount > 0 ? `Recents (${missedCount})` : 'Recents',
-                icon: <Clock className="h-5 w-5" />,
+                icon: <Clock className="h-[19px] w-[19px]" />,
               },
-              { id: 'contacts', label: 'Contacts', icon: <BookUser className="h-5 w-5" /> },
+              { id: 'contacts', label: 'Contacts', icon: <BookUser className="h-[19px] w-[19px]" /> },
             ] as { id: AppTab; label: string; icon: React.ReactNode }[]
           ).map((item) => {
             const active = tab === item.id;
@@ -583,14 +516,14 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[16px] transition-colors cursor-pointer ${
+                className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-full transition-colors cursor-pointer ${
                   active
-                    ? 'bg-white/14 text-white border border-white/25'
+                    ? 'champagne-pill-active'
                     : 'text-[var(--ink-sand)] border border-transparent hover:text-white'
                 }`}
               >
                 {item.icon}
-                <span className="text-[11px] font-medium whitespace-nowrap tabular-nums">
+                <span className="text-[10.5px] font-medium whitespace-nowrap tabular-nums">
                   {item.label}
                 </span>
               </button>
@@ -607,7 +540,6 @@ export default function App() {
           blockedCount={blockedNumbers.length}
           onChange={updateSettings}
           onUpdateRules={updateRules}
-          onSimulateIncoming={handleSimulateIncoming}
           onClose={() => setMenuOpen(false)}
         />
       )}

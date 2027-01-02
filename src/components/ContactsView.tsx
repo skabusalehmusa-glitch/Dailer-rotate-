@@ -363,26 +363,26 @@ export const ContactsView: React.FC<ContactsViewProps> = ({
   return (
     <div className="flex h-full flex-col">
       {/* Header with Add & 3-dot overflow menu */}
-      <header className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-[var(--line-subtle)]">
+      <header className="flex items-center justify-between px-5 pt-5 pb-3">
         <div>
-          <h1 className="font-display text-3xl font-bold leading-none text-[var(--ink-ivory)]">
+          <h1 className="font-display text-[32px] font-semibold leading-none tracking-tight text-[var(--ink-ivory)]">
             Contacts
           </h1>
-          <p className="mt-1 text-xs text-[var(--ink-sand)] tabular-nums">
+          <p className="mt-1.5 text-xs text-[var(--ink-sand)] tabular-nums">
             {contacts.length} saved · {allowlistCount} allowlisted
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={openNew}
-            className="glass-btn flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-ivory)] cursor-pointer"
+            className="glass-btn flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-ivory)] cursor-pointer"
             aria-label="Add contact"
           >
             <Plus className="h-5 w-5" />
           </button>
           <button
             onClick={onOpenMenu}
-            className="glass-btn flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-brass)] cursor-pointer"
+            className="glass-btn flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-brass)] cursor-pointer"
             aria-label="More options"
           >
             <MoreVertical className="h-5 w-5" />
@@ -391,29 +391,29 @@ export const ContactsView: React.FC<ContactsViewProps> = ({
       </header>
 
       {/* Search & Allowlist filter */}
-      <div className="px-4 py-3 space-y-2.5 border-b border-[var(--line-subtle)]">
+      <div className="px-5 py-2.5 space-y-2.5 border-b border-[var(--line-subtle)]">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-sand)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-sand)]" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, +91 number, or city"
-            className="w-full rounded-xl border border-[var(--line-subtle)] bg-black/28 py-2.5 pl-9 pr-3 text-sm text-[var(--ink-ivory)] placeholder:text-[var(--ink-sand)]/65 outline-none focus:border-[var(--ink-brass)]"
+            className="w-full rounded-full border border-[var(--glass-rim)] bg-white/[0.045] py-2.5 pl-10 pr-4 text-sm text-[var(--ink-ivory)] placeholder:text-[var(--ink-sand)]/65 outline-none focus:border-[var(--ink-brass)]/50"
           />
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <button
             onClick={() => setFilterMode('all')}
-            className={`min-h-[34px] rounded-lg px-3 text-xs font-medium cursor-pointer ${
-              filterMode === 'all' ? 'bg-white text-zinc-950' : 'glass-btn text-[var(--ink-sand)]'
+            className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium cursor-pointer transition-colors ${
+              filterMode === 'all' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-sand)]'
             }`}
           >
             All ({contacts.length})
           </button>
           <button
             onClick={() => setFilterMode('allowlist')}
-            className={`min-h-[34px] rounded-lg px-3 text-xs font-medium cursor-pointer ${
-              filterMode === 'allowlist' ? 'bg-white text-zinc-950' : 'glass-btn text-[var(--ink-sand)]'
+            className={`min-h-[34px] rounded-full px-3.5 text-xs font-medium cursor-pointer transition-colors ${
+              filterMode === 'allowlist' ? 'champagne-pill-active' : 'glass-btn text-[var(--ink-sand)]'
             }`}
           >
             Allowlist ({allowlistCount})
@@ -421,22 +421,22 @@ export const ContactsView: React.FC<ContactsViewProps> = ({
         </div>
       </div>
 
-      <div className="vintage-scroll flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24">
+      <div className="vintage-scroll flex-1 overflow-y-auto px-4 py-1 pb-24 divide-y divide-[var(--line-subtle)]">
         {filtered.length === 0 ? (
-          <div className="glass-panel rounded-2xl p-8 text-center text-sm text-[var(--ink-sand)]">
+          <div className="py-16 text-center text-sm text-[var(--ink-sand)]">
             No matching contacts.
           </div>
         ) : (
           filtered.map((c) => (
             <div
               key={c.id}
-              className="glass-panel flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5"
+              className="flex items-center justify-between gap-2.5 px-1 py-3 transition-colors hover:bg-white/[0.025]"
             >
               <button
                 onClick={() => setSelectedId(c.id)}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line-subtle)] bg-black/30 font-display text-lg font-bold text-[var(--ink-brass)]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.055] text-sm font-semibold text-[var(--ink-brass)]">
                   {c.name
                     .split(' ')
                     .map((p) => p[0])
@@ -444,8 +444,8 @@ export const ContactsView: React.FC<ContactsViewProps> = ({
                     .join('')}
                 </span>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-lg font-bold text-[var(--ink-ivory)] truncate">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[15px] font-semibold tracking-tight text-[var(--ink-ivory)] truncate">
                       {c.name}
                     </span>
                     {c.allowlisted && (
@@ -460,7 +460,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({
               </button>
               <button
                 onClick={() => onCall(c.phone, c.name, c.ringtone)}
-                className="brass-call-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-amber-50 cursor-pointer"
+                className="brass-call-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white cursor-pointer"
                 aria-label={`Call ${c.name}`}
               >
                 <Phone className="h-4 w-4" />

@@ -143,7 +143,7 @@ export const CallScreens: React.FC<CallScreensProps> = ({
             {recording && (
               <p className="mt-2 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold text-red-300">
                 <Circle className="h-2.5 w-2.5 fill-red-400 text-red-400" />
-                REC (Preview)
+                REC
               </p>
             )}
             {call.secondCallPhone && (

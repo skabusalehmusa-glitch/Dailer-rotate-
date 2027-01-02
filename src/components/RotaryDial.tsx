@@ -464,12 +464,12 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
                     x={p.x}
                     y={hole.letters ? p.y - 1.5 : p.y + 8.5}
                     textAnchor="middle"
-                    fill="#f4f4f6"
+                    fill="#f7f7fa"
                     style={{
-                      fontFamily: "'Cormorant Garamond', Georgia, serif",
-                      fontSize: '29px',
-                      fontWeight: 700,
-                      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.9))',
+                      fontFamily: "'Outfit', system-ui, sans-serif",
+                      fontSize: '26px',
+                      fontWeight: 500,
+                      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.85))',
                     }}
                   >
                     {hole.digit}
@@ -479,12 +479,12 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
                       x={p.x}
                       y={p.y + 13}
                       textAnchor="middle"
-                      fill="#b8b8c2"
+                      fill="#9c9ca8"
                       style={{
-                        fontFamily: "'Source Serif 4', Georgia, serif",
-                        fontSize: '8px',
+                        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+                        fontSize: '7.5px',
                         fontWeight: 600,
-                        letterSpacing: '0.13em',
+                        letterSpacing: '0.14em',
                       }}
                     >
                       {hole.letters}
@@ -587,11 +587,11 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
               />
               <text
                 x={CENTER}
-                y={CENTER - 13}
+                y={CENTER - 14}
                 textAnchor="middle"
-                fill="#ebd09a"
+                fill="#a6a6b2"
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
                   fontSize: '7.5px',
                   fontWeight: 500,
                   letterSpacing: '0.18em',
@@ -601,37 +601,37 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
               </text>
               <text
                 x={CENTER}
-                y={CENTER + 8}
+                y={CENTER + 7}
                 textAnchor="middle"
-                fill="#f8ecd2"
+                fill="#f5f5f7"
                 style={{
-                  fontFamily: "'Cormorant Garamond', Georgia, serif",
-                  fontSize: '19.5px',
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.85))',
+                  fontFamily: "'Outfit', system-ui, sans-serif",
+                  fontSize: '18.5px',
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em',
+                  filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.75))',
                 }}
               >
                 Rotary dail
               </text>
               <line
-                x1={CENTER - 24}
-                y1={CENTER + 17}
-                x2={CENTER + 24}
-                y2={CENTER + 17}
-                stroke="rgba(232,190,110,0.45)"
+                x1={CENTER - 22}
+                y1={CENTER + 16}
+                x2={CENTER + 22}
+                y2={CENTER + 16}
+                stroke="rgba(232,205,142,0.38)"
                 strokeWidth="0.7"
               />
               <text
                 x={CENTER}
-                y={CENTER + 31}
+                y={CENTER + 30}
                 textAnchor="middle"
-                fill={activeDigit !== null ? '#f8d786' : '#d8ba86'}
+                fill="#e8cd8e"
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '8.2px',
-                  fontWeight: 500,
-                  letterSpacing: '0.1em',
+                  fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+                  fontSize: '8px',
+                  fontWeight: 600,
+                  letterSpacing: '0.15em',
                 }}
               >
                 {activeDigit !== null ? `DIAL · ${activeDigit}` : carrierLabel.toUpperCase()}

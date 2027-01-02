@@ -264,20 +264,21 @@ fun MechanicalRotaryDial(
             }
         }
 
-        // Engraved stationary digits & exchange letters centered inside each resting hole
+        // Modern crisp geometric sans digits & exchange letters centered inside each resting hole
         val digitPaint = Paint().apply {
             isAntiAlias = true
-            color = android.graphics.Color.parseColor("#F4F4F6")
+            color = android.graphics.Color.parseColor("#F7F7FA")
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            textSize = radius * 0.148f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = radius * 0.145f
         }
         val letterPaint = Paint().apply {
             isAntiAlias = true
-            color = android.graphics.Color.parseColor("#B8B8C2")
+            color = android.graphics.Color.parseColor("#9C9CA8")
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-            textSize = radius * 0.044f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.14f
+            textSize = radius * 0.042f
         }
 
         HOLES.forEach { hole ->
@@ -289,7 +290,7 @@ fun MechanicalRotaryDial(
             drawContext.canvas.nativeCanvas.drawText(
                 hole.digit,
                 pos.x,
-                if (hole.letters.isEmpty()) pos.y + digitPaint.textSize * 0.34f else pos.y + digitPaint.textSize * 0.1f,
+                if (hole.letters.isEmpty()) pos.y + digitPaint.textSize * 0.35f else pos.y + digitPaint.textSize * 0.11f,
                 digitPaint
             )
             if (hole.letters.isNotEmpty()) {
@@ -302,44 +303,54 @@ fun MechanicalRotaryDial(
             }
         }
 
-        // Stationary center brass collar + glossy Black Bakelite dome cap
+        // Stationary center machined champagne-brass bezel + glossy Obsidian glass dome
         drawCircle(
-            brush = Brush.linearGradient(listOf(Color(0xFFF2D692), Color(0xFF704D18))),
-            radius = radius * 0.44f
+            brush = Brush.linearGradient(listOf(Color(0xFFF3DAA0), Color(0xFF7D5A22))),
+            radius = radius * 0.435f
         )
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFF282832), Color(0xFF070709))),
-            radius = radius * 0.39f
+            brush = Brush.radialGradient(listOf(Color(0xFF202028), Color(0xFF07070A))),
+            radius = radius * 0.395f
         )
         drawCircle(
-            color = Color(0x22FFFFFF),
-            radius = radius * 0.39f,
-            style = Stroke(width = 1.6f)
+            color = Color(0x28FFFFFF),
+            radius = radius * 0.395f,
+            style = Stroke(width = 1.2f)
         )
 
         val titlePaint = Paint().apply {
             isAntiAlias = true
-            color = android.graphics.Color.parseColor("#F4E4BC")
+            color = android.graphics.Color.parseColor("#F5F5F7")
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            textSize = radius * 0.105f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.01f
+            textSize = radius * 0.102f
         }
         val subPaint = Paint().apply {
             isAntiAlias = true
-            color = android.graphics.Color.parseColor("#B4B4BE")
+            color = android.graphics.Color.parseColor("#A6A6B2")
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.MONOSPACE
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            letterSpacing = 0.16f
+            textSize = radius * 0.044f
+        }
+        val accentPaint = Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.parseColor("#E8CD8E")
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.15f
             textSize = radius * 0.046f
         }
-        drawContext.canvas.nativeCanvas.drawText("+91 · INDIA", center.x, center.y - radius * 0.09f, subPaint)
-        drawContext.canvas.nativeCanvas.drawText("Rotary dail", center.x, center.y + radius * 0.04f, titlePaint)
+        drawContext.canvas.nativeCanvas.drawText("+91 · INDIA", center.x, center.y - radius * 0.10f, subPaint)
+        drawContext.canvas.nativeCanvas.drawText("Rotary dail", center.x, center.y + radius * 0.038f, titlePaint)
         drawContext.canvas.nativeCanvas.drawText(
             activeHole?.let { "DIAL · ${it.digit}" }
                 ?: lastDialedDigit?.let { "ENTERED · $it" }
                 ?: carrierLabel.uppercase(),
             center.x,
             center.y + radius * 0.155f,
-            subPaint
+            accentPaint
         )
 
         // Curved brass finger stop claw cleanly anchored at 4 o'clock outer rim

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, RefreshCw, ShieldCheck, Smartphone, Volume2, X } from 'lucide-react';
+import { RefreshCw, Smartphone, Volume2, X } from 'lucide-react';
 import {
   APP_ID,
   APP_VERSION,
@@ -15,12 +15,11 @@ interface OverflowMenuSheetProps {
   blockedCount: number;
   onChange: (patch: Partial<AppSettings>) => void;
   onUpdateRules: (patch: Partial<AppSettings['rules']>) => void;
-  onSimulateIncoming: (mode: 'contact' | 'allowlist' | 'spam140' | 'unknown' | 'private') => void;
   onClose: () => void;
 }
 
 /**
- * Frosted brass glassmorphism action sheet opened via the 3-dot (⋮) button
+ * Modern obsidian glassmorphism action sheet opened via the 3-dot (⋮) button
  * on every screen — avoids cluttering the bottom bar with a Settings icon or label.
  */
 export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
@@ -29,33 +28,15 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
   blockedCount,
   onChange,
   onUpdateRules,
-  onSimulateIncoming,
   onClose,
 }) => {
-  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'current' | 'downloading' | 'ready'>('idle');
-  const [pct, setPct] = useState(0);
+  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'current'>('idle');
 
   const allowlistContacts = contacts.filter((c) => c.allowlisted);
 
   const runUpdateCheck = () => {
     setUpdateState('checking');
     window.setTimeout(() => setUpdateState('current'), 650);
-  };
-
-  const runDownloadPreview = () => {
-    setUpdateState('downloading');
-    setPct(0);
-    let v = 0;
-    const id = window.setInterval(() => {
-      v += 20;
-      if (v >= 100) {
-        setPct(100);
-        setUpdateState('ready');
-        window.clearInterval(id);
-      } else {
-        setPct(v);
-      }
-    }, 180);
   };
 
   return (
@@ -70,12 +51,12 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
         className="leather-surface flex max-h-[88vh] w-full max-w-[460px] flex-col rounded-t-[28px] border-t border-x border-[var(--glass-rim-bright)] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[var(--line-subtle)]">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3.5 border-b border-[var(--line-subtle)]">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[var(--ink-ivory)] leading-none">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--ink-ivory)] leading-none">
               Controls &amp; Protection
             </h2>
-            <p className="mt-1 font-mono-tech text-[11px] text-[var(--ink-sand)]">
+            <p className="mt-1.5 font-mono-tech text-[11px] text-[var(--ink-sand)]">
               {APP_ID} · +91 India
             </p>
           </div>
@@ -88,56 +69,11 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
           </button>
         </div>
 
-        <div className="vintage-scroll flex-1 overflow-y-auto px-5 py-4 space-y-6">
-          {/* Quick Call Screening Tests */}
-          <section className="glass-panel rounded-2xl p-4 space-y-2.5">
-            <h3 className="font-display text-lg font-bold text-[var(--ink-ivory)]">
-              Test Incoming Call Screening
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  onClose();
-                  onSimulateIncoming('contact');
-                }}
-                className="glass-btn min-h-[40px] rounded-xl text-xs text-[var(--ink-ivory)] cursor-pointer"
-              >
-                Regular Caller
-              </button>
-              <button
-                onClick={() => {
-                  onClose();
-                  onSimulateIncoming('allowlist');
-                }}
-                className="glass-btn min-h-[40px] rounded-xl text-xs text-emerald-200 cursor-pointer"
-              >
-                Allowlist Caller
-              </button>
-              <button
-                onClick={() => {
-                  onClose();
-                  onSimulateIncoming('spam140');
-                }}
-                className="glass-btn min-h-[40px] rounded-xl text-xs text-amber-200 cursor-pointer"
-              >
-                +91 140 Spam
-              </button>
-              <button
-                onClick={() => {
-                  onClose();
-                  onSimulateIncoming('unknown');
-                }}
-                className="glass-btn min-h-[40px] rounded-xl text-xs text-[var(--ink-sand)] cursor-pointer"
-              >
-                Unknown Number
-              </button>
-            </div>
-          </section>
-
+        <div className="vintage-scroll flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {/* Indian Call Protection Rules */}
-          <section className="glass-panel rounded-2xl p-4 space-y-3.5">
+          <section className="glass-panel rounded-3xl p-4 space-y-3.5">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold text-[var(--ink-ivory)]">
+              <h3 className="font-display text-[17px] font-semibold tracking-tight text-[var(--ink-ivory)]">
                 India Call Protection
               </h3>
               <span className="text-[11px] text-[var(--ink-sand)] tabular-nums">
@@ -194,9 +130,9 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
           </section>
 
           {/* Default SIM Selection (SIM 1 / SIM 2 only — no carrier names) */}
-          <section className="glass-panel rounded-2xl p-4 space-y-3">
+          <section className="glass-panel rounded-3xl p-4 space-y-3">
             <div>
-              <h3 className="font-display text-xl font-bold text-[var(--ink-ivory)]">
+              <h3 className="font-display text-[17px] font-semibold tracking-tight text-[var(--ink-ivory)]">
                 Default SIM for Calls
               </h3>
               <p className="text-[11px] text-[var(--ink-sand)]">
@@ -206,9 +142,9 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => onUpdateRules({ defaultSim: 'sim1', askSimEveryCall: false })}
-                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                className={`min-h-[36px] rounded-full px-4 text-xs font-medium cursor-pointer transition-colors ${
                   !settings.rules.askSimEveryCall && settings.rules.defaultSim === 'sim1'
-                    ? 'border-white bg-white text-zinc-950'
+                    ? 'champagne-pill-active'
                     : 'glass-btn text-[var(--ink-ivory)]'
                 }`}
               >
@@ -216,9 +152,9 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
               </button>
               <button
                 onClick={() => onUpdateRules({ defaultSim: 'sim2', askSimEveryCall: false })}
-                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                className={`min-h-[36px] rounded-full px-4 text-xs font-medium cursor-pointer transition-colors ${
                   !settings.rules.askSimEveryCall && settings.rules.defaultSim === 'sim2'
-                    ? 'border-white bg-white text-zinc-950'
+                    ? 'champagne-pill-active'
                     : 'glass-btn text-[var(--ink-ivory)]'
                 }`}
               >
@@ -226,9 +162,9 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
               </button>
               <button
                 onClick={() => onUpdateRules({ askSimEveryCall: true })}
-                className={`min-h-[34px] rounded-lg border px-3 text-xs font-medium cursor-pointer ${
+                className={`min-h-[36px] rounded-full px-4 text-xs font-medium cursor-pointer transition-colors ${
                   settings.rules.askSimEveryCall
-                    ? 'border-white bg-white text-zinc-950'
+                    ? 'champagne-pill-active'
                     : 'glass-btn text-[var(--ink-ivory)]'
                 }`}
               >
@@ -398,54 +334,30 @@ export const OverflowMenuSheet: React.FC<OverflowMenuSheetProps> = ({
           </section>
 
           {/* GitHub APK Updates & Native Android Status */}
-          <section className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <section className="glass-panel rounded-3xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Smartphone className="h-4 w-4 text-[var(--ink-brass)]" />
-                <h3 className="font-display text-xl font-bold text-[var(--ink-ivory)]">
+                <h3 className="font-display text-[17px] font-semibold tracking-tight text-[var(--ink-ivory)]">
                   Android &amp; Updates
                 </h3>
               </div>
               <span className="font-mono-tech text-[11px] text-[var(--ink-sand)]">v{APP_VERSION}</span>
             </div>
             <p className="text-xs leading-relaxed text-[var(--ink-sand)]">
-              Real default-dialer replacement (`ROLE_DIALER`), `InCallService`, `CallScreeningService`, TRAI `140`/`160` blocking, Allowlist bypass, and Dual-SIM handoff live under <span className="font-mono-tech text-[var(--ink-ivory)]">/android/</span>. Pushing to GitHub runs the release workflow to publish <span className="font-mono-tech text-[var(--ink-ivory)]">Rotary-dail-v{APP_VERSION}.apk</span> directly under <span className="text-[var(--ink-ivory)]">Latest Release</span> (not a zip file).
+              Direct signed APK releases published automatically as <span className="font-mono-tech text-[var(--ink-ivory)]">Rotary-dail-v{APP_VERSION}.apk</span> under GitHub Latest Release.
             </p>
             <div className="flex gap-2 pt-1">
               <button
                 onClick={runUpdateCheck}
-                className="glass-btn flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs text-[var(--ink-ivory)] cursor-pointer"
+                className="champagne-pill-active flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-xs font-medium cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${updateState === 'checking' ? 'animate-spin' : ''}`} />
                 Check GitHub
               </button>
-              <button
-                onClick={runDownloadPreview}
-                className="glass-btn flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs text-[var(--ink-sand)] cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Test Progress
-              </button>
             </div>
             {updateState === 'current' && (
-              <p className="text-xs text-emerald-300">Up to date on v{APP_VERSION} (preview baseline).</p>
-            )}
-            {updateState === 'downloading' && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-[var(--ink-sand)] tabular-nums">
-                  <span>APK download flow</span>
-                  <span>{pct}%</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded bg-black/35">
-                  <div className="h-full bg-white/90" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-            )}
-            {updateState === 'ready' && (
-              <p className="flex items-center gap-1.5 text-xs text-[var(--ink-brass)]">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                Ready for Android PackageInstaller on device.
-              </p>
+              <p className="text-xs text-emerald-300">Up to date on v{APP_VERSION}.</p>
             )}
           </section>
         </div>
@@ -462,7 +374,7 @@ const ToggleRow: React.FC<{
 }> = ({ label, desc, checked, onToggle }) => (
   <div className="flex items-center justify-between gap-3">
     <div>
-      <div className="text-sm text-[var(--ink-ivory)]">{label}</div>
+      <div className="text-[13.5px] font-medium text-[var(--ink-ivory)]">{label}</div>
       <div className="text-[11px] text-[var(--ink-sand)]">{desc}</div>
     </div>
     <button
@@ -471,13 +383,13 @@ const ToggleRow: React.FC<{
       onClick={onToggle}
       className={`relative h-6.5 w-11 shrink-0 rounded-full border transition-colors cursor-pointer ${
         checked
-          ? 'border-white/55 bg-white/85'
-          : 'border-[var(--line-subtle)] bg-black/45'
+          ? 'border-[#e8cd8e]/80 bg-[#e8cd8e]'
+          : 'border-white/12 bg-white/10'
       }`}
     >
       <span
         className={`absolute top-0.5 h-5 w-5 rounded-full transition-transform ${
-          checked ? 'left-[21px] bg-zinc-950' : 'left-[2px] bg-white/75'
+          checked ? 'left-[21px] bg-[#0a0a0e]' : 'left-[2px] bg-white/75'
         }`}
       />
     </button>

@@ -11,7 +11,7 @@ import {
 
 export const APP_ID = 'com.rotarydail.app';
 export const APP_NAME = 'Rotary dail';
-export const APP_VERSION = '2.0.6';
+export const APP_VERSION = '2.1.0';
 
 export const INDIAN_CARRIERS: IndianCarrier[] = ['Jio', 'Airtel', 'Vi', 'BSNL'];
 
